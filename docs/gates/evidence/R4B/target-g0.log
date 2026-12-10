@@ -1,3 +1,0 @@
-$ taskset -c 0,2,4,6,8,10,12,14 python -m coreorder validate --suite g0
-PASS: E1 confirmed events, per-step state and complete final RNG
-exit=0

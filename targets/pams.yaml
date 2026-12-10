@@ -8,7 +8,6 @@ description: >-
 
 pythonpath_entries:
   - "."
-  - "src"
   - "vendor/pams"
 
 editable_paths:
@@ -16,7 +15,6 @@ editable_paths:
 
 protected_paths:
   - "vendor/pams"
-  - "validation"
   - "tests"
   - "targets"
   - "perfagent"
