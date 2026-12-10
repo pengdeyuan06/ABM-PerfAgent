@@ -1,7 +1,7 @@
 [project]
 name = "abm-perfagent"
 version = "0.2.0"
-description = "Autonomous performance optimization agent with deterministic guardrails for Multi-Agent Simulations (PAMS & Mesa)"
+description = "面向确定性多智能体仿真（ABM）的自主性能优化 Agent 与确定性验证护栏（支持 PAMS、Mesa 与任意 Python ABM 零样板接入）"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "EPL-1.0"
