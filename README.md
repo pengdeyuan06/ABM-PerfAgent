@@ -1,3 +1,42 @@
+# ABM-PerfAgent
+**Autonomous Performance Optimization Agent with Deterministic Guardrails for Multi-Agent Simulations**
+
+Built on top of the [CoreOrder](https://github.com/DengJunxian/CoreOrder) research baseline (preserving full attribution, licenses, and commit history), **ABM-PerfAgent** generalizes empirical performance-engineering lessons from deterministic financial market simulation (**PAMS**) into a **contract-driven, repo-agnostic Agent & Harness system** designed specifically for **Agent-Based Models (ABMs)**, validated across two distinct open-source ABM frameworks:
+
+- **Financial ABM Target (`targets/pams.yaml`)**: Upstream **PAMS 0.3.0** (`6cd5381`) continuous double-auction market with FCN investors & TTL order expiration.
+- **General Spatial Economic ABM Target (`targets/mesa.yaml`)**: Unmodified official **Mesa 3.5.4 `SugarscapeG1mt`** (Epstein & Axtell sugar & spice spatial trading model).
+
+## Why ABM Optimization Differs from Generic Code Optimization
+1. **Butterfly-Effect Determinism Gate (`perfagent/verifier.py`)**: Verifies step-by-step macro metrics, micro agent/event logs, full logical environment state (order books / 50×50 grids), and PRNG internal states—pinpointing the exact `first_divergence_step` upon any rounding or ordering drift.
+2. **ABM 4-Phase Simulation-Only Profiler & Amdahl Guard (`perfagent/profiler.py`)**: Profiles strictly inside the simulation loop (zero import noise), attributes runtime to `environment_state` / `agent_decision` / `scheduler_rng`, and blocks low-ROI C++/threading rewrites via Amdahl ceilings.
+3. **Dual-Level Parallelism (`benchmarks/pams_abm/sweep.py`)**: Avoids fine-grained intra-step barrier regressions while scaling Monte Carlo parameter sweeps via lock-free cross-seed multiprocessing (`10/10` exact trajectory match).
+4. **Seed-Stratified Paired Benchmarking (`perfagent/benchmark.py`)**: Separates trace verification from timing, runs alternating paired blocks per seed, and reports seed-level Bootstrap **95% confidence intervals**.
+5. **5 Hard Termination Rules & Anti-Cheat Sandbox (`perfagent/session.py`, `perfagent/sandbox.py`)**: Enforces `STOP_GOAL_ACHIEVED`, `STOP_CONSECUTIVE_FAILURES` (2-strike `BLOCKED` rule), `STOP_MAX_ATTEMPTS`, `STOP_AMDAHL_CEILING`, and `STOP_ANTI_CHEAT`, with AST-level `symbol_edits` preventing LLM indentation failures.
+
+## Verified End-to-End Results (`pytest tests/test_perfagent_e2e.py tests/test_termination_guard.py`)
+- **PAMS Financial ABM (`pams`)**: Incremental heap restoration $O(k \log n)$ + set-filtered batch TTL expiration $O(m+n)$ → **4.67×** paired simulation speedup (95% CI `[4.552, 4.782]`), **36/36 steps** (154 executions, 3,694 expirations, order books, accounts, PRNG) 100% identical; fault-injection caught at `first_divergence_step=6, channel=expirations`.
+- **Official Mesa 3.5.4 `SugarscapeG1mt` (`mesa`)**: Zero changes to `perfagent/`—static neighborhood memoization, native Python float buffers (eliminating NumPy `np.float64` scalar boxing), hoisted Cobb-Douglas exponents, iterative bilateral trade → **1.45×** paired simulation speedup (95% CI `[1.447, 1.449]`), **50/50 steps** (3,925 trades, 90 traders, 50×50 grids, Python + NumPy PRNGs) 100% identical vs. installed official `mesa`.
+- **Termination Circuit-Breaker & OpenAPI Alignment**: `4/4` tests passing in `0.71s`.
+
+## Dify Integration (Workflow & Autonomous Multi-Turn Agent)
+- **3-Layer Non-Cheating RAG Knowledge Base** (`knowledge_base/`): 8 general performance-engineering analysis documents with formal `References & Empirical Provenance`, AST repo code chunks (`scripts/build_code_rag.py`), and dynamic Layer-3 failure lesson cards (`knowledge_base/03_dynamic_memory/`).
+- **Dify Cloud Assets** (`dify/`):
+  - [DIFY_CLOUD_SETUP_GUIDE.md](dify/DIFY_CLOUD_SETUP_GUIDE.md) — Step-by-step setup for `cloud.dify.ai` + Gemini AI Studio + `cloudflared`
+  - [openapi_tools.json](dify/openapi_tools.json) & [agent_system_prompt.md](dify/agent_system_prompt.md) — Dify **Agent Mode** (Function Calling multi-turn loop with 5 hard stop rules)
+  - [abm_perfagent_workflow.yml](dify/abm_perfagent_workflow.yml) & [prompts.md](dify/prompts.md) — Dify **Workflow Mode** & Prompt/RAG ablation templates
+
+## Quick Start (Local Harness + Tests)
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: fastapi uvicorn mesa pyyaml numpy scipy tqdm jsonschema pytest httpx
+.\.venv\Scripts\python.exe -m pytest tests/test_perfagent_e2e.py tests/test_termination_guard.py -v
+.\.venv\Scripts\python.exe -m uvicorn perfagent.server:app --host 127.0.0.1 --port 8000
+```
+
+---
+
+## Upstream Research Baseline: CoreOrder
+
 # CoreOrder
 Deterministic Multicore Execution and Cache-Aware Optimization for Multi-Agent Financial Market Simulation
 

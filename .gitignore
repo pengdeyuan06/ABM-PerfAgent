@@ -86,3 +86,6 @@ __pycache__/
 
 # Generated run data
 /results/
+/.perfagent_worktrees/
+/perfagent_runs/
+

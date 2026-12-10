@@ -1,0 +1,52 @@
+{
+  "simulation": {
+    "markets": ["Market"],
+    "agents": ["FCNAgents"],
+    "sessions": [
+      {
+        "sessionName": 0,
+        "iterationSteps": 6,
+        "withOrderPlacement": true,
+        "withOrderExecution": false,
+        "withPrint": false,
+        "highFrequencySubmitRate": 1.0,
+        "maxNormalOrders": 160
+      },
+      {
+        "sessionName": 1,
+        "iterationSteps": 30,
+        "withOrderPlacement": true,
+        "withOrderExecution": true,
+        "withPrint": false,
+        "maxNormalOrders": 160
+      }
+    ]
+  },
+  "Market": {
+    "class": "Market",
+    "tickSize": 1e-05,
+    "marketPrice": 300.0
+  },
+  "FCNAgents": {
+    "class": "FCNAgent",
+    "numAgents": 300,
+    "markets": ["Market"],
+    "assetVolume": 50,
+    "cashAmount": 10000,
+    "fundamentalWeight": {
+      "expon": [1.0]
+    },
+    "chartWeight": {
+      "expon": [1.0]
+    },
+    "noiseWeight": {
+      "expon": [1.0]
+    },
+    "meanReversionTime": {
+      "uniform": [15, 40]
+    },
+    "noiseScale": 0.001,
+    "timeWindowSize": [6, 16],
+    "orderMargin": [0.0, 0.08]
+  }
+}

@@ -1,0 +1,463 @@
+app:
+  description: >-
+    ABM-PerfAgent: Full Closed-Loop Performance Optimization Workflow for
+    Deterministic Multi-Agent Simulations (PAMS Financial ABM & Official Mesa
+    SugarscapeG1mt). Includes Amdahl Gate, AST symbol_edits, Butterfly-Effect
+    Determinism Gate, Seed-Stratified Paired Benchmark, and Automatic
+    /accept or /rollback + Layer-3 Dynamic Memory Card generation.
+  icon: "⚡"
+  icon_background: "#E8F4FD"
+  mode: workflow
+  name: ABM-PerfAgent
+kind: app
+version: 0.1.5
+workflow:
+  environment_variables:
+    - description: Base URL of local PerfAgent FastAPI harness (e.g. https://xxx.trycloudflare.com)
+      id: env-harness-url
+      name: HARNESS_URL
+      value: http://127.0.0.1:8000
+      value_type: string
+    - description: Shared X-API-Key header matching PERFAGENT_API_KEY
+      id: env-api-key
+      name: HARNESS_API_KEY
+      value: perfagent-dev-key
+      value_type: secret
+  features: {}
+  graph:
+    edges:
+      - id: e-start-profile
+        source: node_start
+        sourceHandle: source
+        target: node_http_profile
+        targetHandle: target
+      - id: e-profile-extract
+        source: node_http_profile
+        sourceHandle: source
+        target: node_code_extract_query
+        targetHandle: target
+      - id: e-extract-rag
+        source: node_code_extract_query
+        sourceHandle: source
+        target: node_rag
+        targetHandle: target
+      - id: e-rag-diagnose
+        source: node_rag
+        sourceHandle: source
+        target: node_llm_diagnose
+        targetHandle: target
+      - id: e-diagnose-if-amdahl
+        source: node_llm_diagnose
+        sourceHandle: source
+        target: node_if_amdahl
+        targetHandle: target
+      - id: e-amdahl-true-patch
+        source: node_if_amdahl
+        sourceHandle: "true"
+        target: node_llm_patch
+        targetHandle: target
+      - id: e-amdahl-false-end
+        source: node_if_amdahl
+        sourceHandle: "false"
+        target: node_end_skip
+        targetHandle: target
+      - id: e-patch-verify
+        source: node_llm_patch
+        sourceHandle: source
+        target: node_http_verify
+        targetHandle: target
+      - id: e-verify-if-det
+        source: node_http_verify
+        sourceHandle: source
+        target: node_if_determinism
+        targetHandle: target
+      - id: e-det-true-bench
+        source: node_if_determinism
+        sourceHandle: "true"
+        target: node_http_benchmark
+        targetHandle: target
+      - id: e-det-false-rollback
+        source: node_if_determinism
+        sourceHandle: "false"
+        target: node_http_rollback_det
+        targetHandle: target
+      - id: e-rollback-det-report
+        source: node_http_rollback_det
+        sourceHandle: source
+        target: node_llm_report_reject
+        targetHandle: target
+      - id: e-bench-if-speedup
+        source: node_http_benchmark
+        sourceHandle: source
+        target: node_if_speedup
+        targetHandle: target
+      - id: e-speedup-true-accept
+        source: node_if_speedup
+        sourceHandle: "true"
+        target: node_http_accept
+        targetHandle: target
+      - id: e-speedup-false-rollback
+        source: node_if_speedup
+        sourceHandle: "false"
+        target: node_http_rollback_reg
+        targetHandle: target
+      - id: e-accept-report
+        source: node_http_accept
+        sourceHandle: source
+        target: node_llm_report_accept
+        targetHandle: target
+      - id: e-rollback-reg-report
+        source: node_http_rollback_reg
+        sourceHandle: source
+        target: node_llm_report_reg
+        targetHandle: target
+      - id: e-report-accept-end
+        source: node_llm_report_accept
+        sourceHandle: source
+        target: node_end_accept
+        targetHandle: target
+      - id: e-report-reg-end
+        source: node_llm_report_reg
+        sourceHandle: source
+        target: node_end_reg
+        targetHandle: target
+      - id: e-report-reject-end
+        source: node_llm_report_reject
+        sourceHandle: source
+        target: node_end_reject
+        targetHandle: target
+    nodes:
+      - id: node_start
+        position: {x: 40, y: 280}
+        data:
+          title: Start (Select ABM Target)
+          type: start
+          variables:
+            - label: ABM Target (pams / mesa)
+              max_length: 32
+              options: ["pams", "mesa"]
+              required: true
+              type: select
+              variable: target
+            - label: Optimization Goal
+              max_length: 300
+              required: true
+              type: paragraph
+              variable: goal
+      - id: node_http_profile
+        position: {x: 280, y: 280}
+        data:
+          title: "1. ABM 4-Phase Profiler (/profile)"
+          type: http-request
+          method: post
+          url: "{{#env.HARNESS_URL#}}/profile"
+          headers: "X-API-Key:{{#env.HARNESS_API_KEY#}}\nContent-Type:application/json"
+          body:
+            type: json
+            data: '{"target": "{{#node_start.target#}}", "top_k": 10}'
+          timeout:
+            connect: 10
+            read: 60
+            write: 10
+      - id: node_code_extract_query
+        position: {x: 540, y: 280}
+        data:
+          title: "2. Extract Clean RAG Query"
+          type: code
+          code_language: python3
+          variables:
+            - value_selector: ["node_http_profile", "body"]
+              variable: profile_body
+          outputs:
+            rag_query:
+              type: string
+            profile_md:
+              type: string
+          code: |
+            import json
+            def main(profile_body: str) -> dict:
+                try:
+                    data = json.loads(profile_body)
+                    return {
+                        "rag_query": str(data.get("rag_query", profile_body[:400])),
+                        "profile_md": str(data.get("summary_markdown", profile_body[:3000])),
+                    }
+                except Exception:
+                    return {"rag_query": profile_body[:400], "profile_md": profile_body[:3000]}
+      - id: node_rag
+        position: {x: 800, y: 280}
+        data:
+          title: "3. ABM Performance Analysis & Code RAG"
+          type: knowledge-retrieval
+          dataset_ids: []
+          query_variable_selector: ["node_code_extract_query", "rag_query"]
+          retrieval_mode: multiple
+          multiple_retrieval_config:
+            top_k: 6
+            score_threshold: 0.25
+            reranking_enable: false
+      - id: node_llm_diagnose
+        position: {x: 1060, y: 280}
+        data:
+          title: "4. ABM Diagnosis & Amdahl Planner"
+          type: llm
+          model:
+            provider: langgenius/google/google
+            name: gemini-2.5-flash
+            mode: chat
+            completion_params:
+              temperature: 0.1
+          prompt_template:
+            - role: system
+              text: >-
+                You are an expert Performance Systems Engineer for Deterministic Multi-Agent
+                Simulations (ABMs). Analyze the 4-phase ABM profile and retrieved performance
+                analysis RAG docs. Follow Amdahl's Law (skip if 4x ceiling < 1.05x), cite exact
+                complexity/cost models from RAG, avoid intra-step multithreading on small batches,
+                and preserve strict PRNG draw order, tie-breaking, and IEEE 754 semantics.
+                Output strict JSON with keys: should_optimize, skip_reason, target_abm_phase,
+                target_file, target_symbols, amdahl_4x_ceiling, hypothesis, rag_principles_cited,
+                determinism_risk_plan.
+            - role: user
+              text: >-
+                Target: {{#node_start.target#}}
+                Goal: {{#node_start.goal#}}
+                Profile Summary:
+                {{#node_code_extract_query.profile_md#}}
+                Retrieved Performance Analysis & Code RAG:
+                {{#node_rag.result#}}
+      - id: node_if_amdahl
+        position: {x: 1320, y: 280}
+        data:
+          title: "5. Amdahl Gate"
+          type: if-else
+          cases:
+            - case_id: "true"
+              logical_operator: and
+              conditions:
+                - comparison_operator: contains
+                  value: '"should_optimize": true'
+                  variable_selector: ["node_llm_diagnose", "text"]
+      - id: node_end_skip
+        position: {x: 1600, y: 520}
+        data:
+          title: "End (Skipped by Amdahl Gate)"
+          type: end
+          outputs:
+            - value_selector: ["node_llm_diagnose", "text"]
+              variable: diagnosis_report
+      - id: node_llm_patch
+        position: {x: 1600, y: 200}
+        data:
+          title: "6. Minimal-Diff AST Optimizer (symbol_edits)"
+          type: llm
+          model:
+            provider: langgenius/google/google
+            name: gemini-2.5-flash
+            mode: chat
+            completion_params:
+              temperature: 0.1
+          prompt_template:
+            - role: system
+              text: >-
+                Generate a surgical deterministic code patch as valid raw JSON for POST /apply_and_verify
+                using AST symbol_edits: {"target": "...", "hypothesis": "...", "symbol_edits": [{"path": "...",
+                "symbol": "ClassName.method_name", "replacement": "def method_name(...):\n    ..."}]}.
+                Edit ONLY editable_paths. Preserve bit-identical IEEE 754 ops, math.isclose tolerances,
+                iteration/tie-breaking order, and PRNG draw order. Output raw JSON only.
+            - role: user
+              text: >-
+                Target: {{#node_start.target#}}
+                Diagnosis Plan:
+                {{#node_llm_diagnose.text#}}
+                Source Code & Analysis from RAG:
+                {{#node_rag.result#}}
+      - id: node_http_verify
+        position: {x: 1860, y: 200}
+        data:
+          title: "7. Sandbox & Butterfly-Effect Gate (/apply_and_verify)"
+          type: http-request
+          method: post
+          url: "{{#env.HARNESS_URL#}}/apply_and_verify"
+          headers: "X-API-Key:{{#env.HARNESS_API_KEY#}}\nContent-Type:application/json"
+          body:
+            type: raw-text
+            data: "{{#node_llm_patch.text#}}"
+          timeout:
+            connect: 10
+            read: 60
+            write: 10
+      - id: node_if_determinism
+        position: {x: 2120, y: 200}
+        data:
+          title: "8. Determinism 100% Pass?"
+          type: if-else
+          cases:
+            - case_id: "true"
+              logical_operator: and
+              conditions:
+                - comparison_operator: contains
+                  value: '"passed": true'
+                  variable_selector: ["node_http_verify", "body"]
+      - id: node_http_benchmark
+        position: {x: 2380, y: 80}
+        data:
+          title: "9a. Seed-Stratified Paired Benchmark (/benchmark)"
+          type: http-request
+          method: post
+          url: "{{#env.HARNESS_URL#}}/benchmark"
+          headers: "X-API-Key:{{#env.HARNESS_API_KEY#}}\nContent-Type:application/json"
+          body:
+            type: raw-text
+            data: "{{#node_http_verify.body#}}"
+          timeout:
+            connect: 10
+            read: 120
+            write: 10
+      - id: node_http_rollback_det
+        position: {x: 2380, y: 380}
+        data:
+          title: "9b. Auto Rollback & Lesson Card (/rollback)"
+          type: http-request
+          method: post
+          url: "{{#env.HARNESS_URL#}}/rollback"
+          headers: "X-API-Key:{{#env.HARNESS_API_KEY#}}\nContent-Type:application/json"
+          body:
+            type: raw-text
+            data: "{{#node_http_verify.body#}}"
+          timeout:
+            connect: 10
+            read: 30
+            write: 10
+      - id: node_if_speedup
+        position: {x: 2640, y: 80}
+        data:
+          title: "10. 95% CI Significant Speedup?"
+          type: if-else
+          cases:
+            - case_id: "true"
+              logical_operator: and
+              conditions:
+                - comparison_operator: contains
+                  value: '"should_accept": true'
+                  variable_selector: ["node_http_benchmark", "body"]
+      - id: node_http_accept
+        position: {x: 2900, y: 0}
+        data:
+          title: "11a. Record Accepted Evidence (/accept)"
+          type: http-request
+          method: post
+          url: "{{#env.HARNESS_URL#}}/accept"
+          headers: "X-API-Key:{{#env.HARNESS_API_KEY#}}\nContent-Type:application/json"
+          body:
+            type: raw-text
+            data: "{{#node_http_benchmark.body#}}"
+          timeout:
+            connect: 10
+            read: 30
+            write: 10
+      - id: node_http_rollback_reg
+        position: {x: 2900, y: 200}
+        data:
+          title: "11b. Rollback Regression (/rollback)"
+          type: http-request
+          method: post
+          url: "{{#env.HARNESS_URL#}}/rollback"
+          headers: "X-API-Key:{{#env.HARNESS_API_KEY#}}\nContent-Type:application/json"
+          body:
+            type: raw-text
+            data: "{{#node_http_benchmark.body#}}"
+          timeout:
+            connect: 10
+            read: 30
+            write: 10
+      - id: node_llm_report_accept
+        position: {x: 3160, y: 0}
+        data:
+          title: "12a. Accepted PR & Evidence Report"
+          type: llm
+          model:
+            provider: langgenius/google/google
+            name: gemini-2.5-flash
+            mode: chat
+            completion_params:
+              temperature: 0.2
+          prompt_template:
+            - role: system
+              text: >-
+                Write a concise, auditable open-source PR summary citing ONLY exact numbers
+                from profile, determinism verification, and paired benchmark JSON.
+            - role: user
+              text: >-
+                Diagnosis: {{#node_llm_diagnose.text#}}
+                Verification: {{#node_http_verify.body#}}
+                Benchmark: {{#node_http_benchmark.body#}}
+                Ledger Accept: {{#node_http_accept.body#}}
+      - id: node_llm_report_reg
+        position: {x: 3160, y: 200}
+        data:
+          title: "12b. Negative-Speedup Root-Cause Card"
+          type: llm
+          model:
+            provider: langgenius/google/google
+            name: gemini-2.5-flash
+            mode: chat
+            completion_params:
+              temperature: 0.2
+          prompt_template:
+            - role: system
+              text: >-
+                The patch passed determinism but failed to achieve statistically significant
+                speedup and was rolled back. Cite exact paired CI metrics, analyze the systems
+                root cause, and state the reusable Layer-3 anti-pattern lesson.
+            - role: user
+              text: >-
+                Diagnosis: {{#node_llm_diagnose.text#}}
+                Benchmark: {{#node_http_benchmark.body#}}
+                Rollback Record: {{#node_http_rollback_reg.body#}}
+      - id: node_llm_report_reject
+        position: {x: 2640, y: 380}
+        data:
+          title: "12c. Butterfly-Effect Rejection & Lesson Card"
+          type: llm
+          model:
+            provider: langgenius/google/google
+            name: gemini-2.5-flash
+            mode: chat
+            completion_params:
+              temperature: 0.2
+          prompt_template:
+            - role: system
+              text: >-
+                The patch FAILED the strict ABM determinism or anti-cheat gate and was rolled back.
+                Explain the exact first_divergence_step and divergence_channel, and write a reusable
+                Layer-3 dynamic memory lesson.
+            - role: user
+              text: >-
+                Diagnosis: {{#node_llm_diagnose.text#}}
+                Verification Failure: {{#node_http_verify.body#}}
+                Rollback Record: {{#node_http_rollback_det.body#}}
+      - id: node_end_accept
+        position: {x: 3420, y: 0}
+        data:
+          title: "End (ACCEPTED)"
+          type: end
+          outputs:
+            - value_selector: ["node_llm_report_accept", "text"]
+              variable: final_report
+      - id: node_end_reg
+        position: {x: 3420, y: 200}
+        data:
+          title: "End (ROLLED BACK - No Speedup)"
+          type: end
+          outputs:
+            - value_selector: ["node_llm_report_reg", "text"]
+              variable: final_report
+      - id: node_end_reject
+        position: {x: 2900, y: 380}
+        data:
+          title: "End (ROLLED BACK - Determinism Failed)"
+          type: end
+          outputs:
+            - value_selector: ["node_llm_report_reject", "text"]
+              variable: final_report

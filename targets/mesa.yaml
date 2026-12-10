@@ -1,0 +1,73 @@
+name: mesa
+framework: Mesa 3.5.4 (Official SugarscapeG1mt)
+domain: spatial_economic_abm
+description: >-
+  100% unmodified official upstream Mesa 3.5.4 SugarscapeG1mt economic trading
+  ABM (Epstein & Axtell: 200 traders harvesting and trading sugar & spice on a
+  50x50 Von Neumann grid with Cobb-Douglas welfare and MRS bilateral pricing).
+
+pythonpath_entries:
+  - "."
+
+editable_paths:
+  - "benchmarks/mesa_abm/model.py"
+
+protected_paths:
+  - "targets"
+  - "perfagent"
+  - "benchmarks/mesa_abm/upstream_loader.py"
+  - "benchmarks/mesa_abm/runner.py"
+  - "benchmarks/mesa_abm/verifier.py"
+
+abm_phases:
+  environment_state:
+    - "discrete_space/cell.py"
+    - "discrete_space/grid.py"
+    - "discrete_space/property_layer.py"
+    - "discrete_space/cell_collection.py"
+    - "get_neighborhood"
+    - "_neighborhood"
+    - "is_empty"
+    - "property_layer"
+    - "get_distance"
+    - "datacollection.py"
+  agent_decision:
+    - "calculate_welfare"
+    - "calculate_MRS"
+    - "maybe_sell_spice"
+    - "calculate_sell_spice_amount"
+    - "sell_spice"
+    - "trade"
+    - "move"
+    - "eat"
+    - "is_starved"
+  scheduler_rng:
+    - "agentset.py"
+    - "shuffle"
+    - "random.py"
+    - "model.py:step"
+    - "time/events.py"
+
+abm_characteristics:
+  intra_step_sync_barrier: true
+  typical_intra_step_batch_size: 200
+  supports_cross_seed_parallel: true
+  rng_decoupling_required: true
+  shared_environment_type: "Mesa 50x50 OrthogonalVonNeumannGrid + PropertyLayers (Sugar & Spice) + Bilateral Spatial Trade"
+
+workload:
+  profile_cmd: ["{python}", "-m", "benchmarks.mesa_abm.runner", "--seed", "{seed}", "--steps", "50", "--profile-out", "{prof_path}"]
+  bench_cmd: ["{python}", "-m", "benchmarks.mesa_abm.runner", "--seed", "{seed}", "--steps", "50"]
+  seeds: [42, 43, 44]
+  repeats: 3
+  timeout_s: 60
+
+verify:
+  cmd: ["{python}", "-m", "benchmarks.mesa_abm.verifier", "--seed", "{seed}", "--steps", "50"]
+  strict_determinism: true
+  checks:
+    - "step_trader_count_and_trade_volume"
+    - "step_all_trader_coords_endowments_prices_partners"
+    - "step_full_50x50_sugar_and_spice_property_layers"
+    - "step_python_and_numpy_prng_states"
+  timeout_s: 60

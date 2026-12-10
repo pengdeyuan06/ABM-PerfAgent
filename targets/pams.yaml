@@ -1,0 +1,74 @@
+name: pams
+framework: PAMS 0.3.0
+domain: financial_abm
+description: >-
+  Open-source Platform for Artificial Market Simulations (PAMS) running FCN
+  multi-agent investors on a continuous double-auction shared order book with
+  TTL order expiration.
+
+pythonpath_entries:
+  - "."
+  - "src"
+  - "vendor/pams"
+
+editable_paths:
+  - "benchmarks/pams_abm/adapter.py"
+
+protected_paths:
+  - "vendor/pams"
+  - "validation"
+  - "tests"
+  - "targets"
+  - "perfagent"
+  - "benchmarks/pams_abm/runner.py"
+  - "benchmarks/pams_abm/verifier.py"
+  - "benchmarks/pams_abm/workload_abm.json"
+
+abm_phases:
+  environment_state:
+    - "order_book.py"
+    - "order.py"
+    - "adapter.py"
+    - "market.py"
+    - "_execution"
+    - "_check_expired_orders"
+    - "_collect_pending_executions"
+    - "heapify"
+    - "heappush"
+    - "heappop"
+    - "method 'remove' of 'list'"
+    - "typing.py:cast"
+  agent_decision:
+    - "fcn_agent.py"
+    - "submit_orders"
+  scheduler_rng:
+    - "runners/"
+    - "simulator.py"
+    - "random.py"
+    - "json_random.py"
+
+abm_characteristics:
+  intra_step_sync_barrier: true
+  typical_intra_step_batch_size: 160
+  supports_cross_seed_parallel: true
+  rng_decoupling_required: true
+  shared_environment_type: "Continuous Double-Auction OrderBook (Min/Max Priority Heap + TTL Expiration)"
+
+workload:
+  profile_cmd: ["{python}", "-m", "benchmarks.pams_abm.runner", "--seed", "{seed}", "--profile-out", "{prof_path}"]
+  bench_cmd: ["{python}", "-m", "benchmarks.pams_abm.runner", "--seed", "{seed}"]
+  seeds: [42, 43, 44]
+  repeats: 3
+  timeout_s: 60
+
+verify:
+  cmd: ["{python}", "-m", "benchmarks.pams_abm.verifier", "--seed", "{seed}"]
+  strict_determinism: true
+  checks:
+    - "step_market_price_hex"
+    - "ordered_execution_logs"
+    - "ordered_expiration_logs"
+    - "logical_buy_sell_order_books"
+    - "all_agent_cash_and_holdings"
+    - "root_and_agent_prng_state"
+  timeout_s: 60

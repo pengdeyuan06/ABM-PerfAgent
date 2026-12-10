@@ -1,0 +1,290 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ABM-PerfAgent Deterministic Harness Tools",
+    "version": "0.2.0",
+    "description": "Bounded multi-turn performance optimization tools for deterministic Multi-Agent Simulations (PAMS & Official Mesa SugarscapeG1mt). Enforces anti-cheat isolation, butterfly-effect determinism verification, seed-stratified paired benchmarking, and 5 hard termination rules."
+  },
+  "servers": [
+    {
+      "url": "https://REPLACE_WITH_YOUR_TUNNEL.trycloudflare.com",
+      "description": "Replace with your live cloudflared tunnel URL (or local Docker host URL)"
+    }
+  ],
+  "paths": {
+    "/session/start": {
+      "post": {
+        "operationId": "start_session",
+        "summary": "Start a bounded ABM optimization session with hard termination rules",
+        "description": "ALWAYS call this FIRST. Initializes a session_id with hard circuit-breaker limits (max_attempts, max_consecutive_failures, target_speedup, amdahl_min_ceiling, anti-cheat stop).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["target"],
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "enum": ["pams", "mesa"],
+                    "description": "ABM target name ('pams' or 'mesa')."
+                  },
+                  "max_attempts": {
+                    "type": "integer",
+                    "default": 3,
+                    "description": "Hard ceiling on total candidate patch attempts (default 3)."
+                  },
+                  "max_consecutive_failures": {
+                    "type": "integer",
+                    "default": 2,
+                    "description": "Hard circuit-breaker on consecutive failed attempts (default 2, CoreOrder BLOCKED rule)."
+                  },
+                  "target_speedup": {
+                    "type": "number",
+                    "default": 1.25,
+                    "description": "Target paired simulation speedup to trigger early STOP_GOAL_ACHIEVED (default 1.25)."
+                  },
+                  "amdahl_min_ceiling": {
+                    "type": "number",
+                    "default": 1.05,
+                    "description": "Minimum Amdahl 4x ceiling required to proceed (default 1.05)."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session initialized with session_id, editable_paths, protected_paths, and termination status."
+          }
+        }
+      }
+    },
+    "/profile": {
+      "post": {
+        "operationId": "profile_abm",
+        "summary": "Run simulation-only 4-phase ABM profiler and Amdahl ceiling check",
+        "description": "Profiles ONLY the simulation loop (zero import noise), breaks runtime into environment_state / agent_decision / scheduler_rng, computes Amdahl 4x & inf ceilings, returns a clean rag_query, and checks STOP_AMDAHL_CEILING.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["target", "session_id"],
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "enum": ["pams", "mesa"],
+                    "description": "ABM target name."
+                  },
+                  "session_id": {
+                    "type": "string",
+                    "description": "Active session_id returned by start_session."
+                  },
+                  "top_k": {
+                    "type": "integer",
+                    "default": 10,
+                    "description": "Number of top hotspot functions to return."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ABM 4-phase profile, top hotspots, advisories, rag_query, and termination block."
+          }
+        }
+      }
+    },
+    "/apply_and_verify": {
+      "post": {
+        "operationId": "apply_and_verify",
+        "summary": "Apply AST symbol_edits in isolated sandbox and run step-by-step determinism gate",
+        "description": "Applies surgical AST method replacements (`symbol_edits`) inside an isolated copy without touching the main repo, enforces protected_paths anti-cheat lock, verifies step-by-step full state + PRNG equivalence, and updates hard termination counters.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["target", "session_id", "hypothesis", "symbol_edits"],
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "enum": ["pams", "mesa"],
+                    "description": "ABM target name."
+                  },
+                  "session_id": {
+                    "type": "string",
+                    "description": "Active session_id from start_session."
+                  },
+                  "hypothesis": {
+                    "type": "string",
+                    "description": "Concise 1-2 sentence technical hypothesis citing profiler & RAG analysis."
+                  },
+                  "symbol_edits": {
+                    "type": "array",
+                    "description": "List of AST function/method replacements. Preferred over raw diffs.",
+                    "items": {
+                      "type": "object",
+                      "required": ["path", "symbol", "replacement"],
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "description": "Relative path inside editable_paths (e.g. benchmarks/pams_abm/adapter.py or benchmarks/mesa_abm/model.py)."
+                        },
+                        "symbol": {
+                          "type": "string",
+                          "description": "Target symbol as 'ClassName.method_name' or 'func_name'."
+                        },
+                        "replacement": {
+                          "type": "string",
+                          "description": "Complete replacement Python def block (indentation auto-aligned by AST)."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verification verdict (passed, candidate_id, first_divergence_step, divergence_channel, divergence_detail, termination)."
+          }
+        }
+      }
+    },
+    "/benchmark": {
+      "post": {
+        "operationId": "run_benchmark",
+        "summary": "Run trace-free seed-stratified paired benchmark with Bootstrap 95% CI",
+        "description": "Call ONLY AFTER apply_and_verify returned passed=true. Runs alternating paired blocks per seed and returns speedup_sim, ci95_sim, should_accept, and termination status.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["target", "candidate_id", "session_id"],
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "enum": ["pams", "mesa"],
+                    "description": "ABM target name."
+                  },
+                  "candidate_id": {
+                    "type": "string",
+                    "description": "Candidate ID returned by apply_and_verify."
+                  },
+                  "session_id": {
+                    "type": "string",
+                    "description": "Active session_id."
+                  },
+                  "seeds": {
+                    "type": "array",
+                    "items": { "type": "integer" },
+                    "description": "Optional override list of random seeds (defaults to target.yaml seeds)."
+                  },
+                  "repeats": {
+                    "type": "integer",
+                    "default": 2,
+                    "description": "Paired repeats per seed (default 2-3)."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Paired benchmark statistics, 95% CI, should_accept boolean, and termination block."
+          }
+        }
+      }
+    },
+    "/accept": {
+      "post": {
+        "operationId": "accept_patch",
+        "summary": "Accept a verified fast candidate and record auditable ledger evidence",
+        "description": "Call ONLY when apply_and_verify passed=true AND run_benchmark should_accept=true. Logs ACCEPT to ledger.jsonl, cleans temp sandbox, and checks STOP_GOAL_ACHIEVED.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["target", "candidate_id", "session_id", "hypothesis"],
+                "properties": {
+                  "target": { "type": "string", "enum": ["pams", "mesa"] },
+                  "candidate_id": { "type": "string" },
+                  "session_id": { "type": "string" },
+                  "hypothesis": { "type": "string" },
+                  "promote_to_workspace": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Keep false during demos so baseline remains clean for re-runs."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ledger ACCEPT record and updated termination block."
+          }
+        }
+      }
+    },
+    "/rollback": {
+      "post": {
+        "operationId": "rollback_patch",
+        "summary": "Rollback a failed/regressed candidate and emit a Layer-3 dynamic memory lesson card",
+        "description": "Call whenever apply_and_verify failed OR run_benchmark should_accept=false. Deletes sandbox, writes REJECT entry to ledger.jsonl, generates a reusable anti-pattern markdown lesson card, and returns termination status.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["target", "candidate_id", "session_id", "decision", "root_cause"],
+                "properties": {
+                  "target": { "type": "string", "enum": ["pams", "mesa"] },
+                  "candidate_id": { "type": "string" },
+                  "session_id": { "type": "string" },
+                  "hypothesis": { "type": "string" },
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "REJECT_DETERMINISM",
+                      "REJECT_REGRESSION",
+                      "REJECT_NO_GAIN",
+                      "REJECT_ANTI_CHEAT",
+                      "REJECT_ERROR"
+                    ]
+                  },
+                  "root_cause": {
+                    "type": "string",
+                    "description": "Concise root-cause analysis citing first_divergence_step or paired CI."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rollback confirmation, dynamic memory card path, and termination block."
+          }
+        }
+      }
+    }
+  }
+}
