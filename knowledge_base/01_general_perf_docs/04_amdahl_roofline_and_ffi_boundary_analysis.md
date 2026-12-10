@@ -25,15 +25,14 @@ Porting a single leaf formula (such as an agent pricing equation) from Python to
 3. **FFI Call & GIL Management**: Crossing Python→C++→Python per small batch.
 4. **Object Reconstruction**: Wrapping C++ numerical outputs back into Python `Order` / `Action` objects so the existing Python simulation loop can process them.
 
-**Empirical Failure Pattern**: When pure arithmetic inside C++ accounts for $p < 1\%$ (e.g., $p = 0.0444\%$, because Python's `math` module already calls C `libm`), the combined packing + reconstruction tax outweighs the arithmetic gain, causing **15%–20% end-to-end slowdown** ($0.85\times$).
+**Empirical Failure Pattern**: When pure arithmetic inside a native C++ kernel accounts for $p < 1\%$ (because Python's `math` module already calls C `libm`), the combined packing + reconstruction tax outweighs the arithmetic gain, causing **10%–20% end-to-end slowdown** ($< 1.0\times$).
 
 ## 4. When Native Offloading Actually Succeeds
 Native C++/Cython/Rust rewrites pay off ONLY when you cross the boundary **rarely** and keep the **dominant hot loop ($p > 60\%$)** entirely inside native memory — e.g., migrating the whole shared environment matching/grid loop + state updates together, eliminating per-step Python object reconstruction.
 
-## References & Empirical Provenance
+## References
 
-- **Authoritative Sources**:
-  - Amdahl, G. M. (1967). *Validity of the single processor approach to achieving large scale computing capabilities*. Proc. AFIPS Spring Joint Computer Conference, 483–485. DOI: `10.1145/1465482.1465560`.
-  - pybind11 Contributors. *pybind11 Documentation — Python/C++ Binding & Buffer Protocol*. https://pybind11.readthedocs.io/
-- **Empirical Provenance**:
-  - **CoreOrder Empirical Study (Parallel Team, SUFE, 2026)**: After resolving the primary order-book bottleneck, porting the agent quoting formula alone to C++ (`pybind11`) yielded a **0.853× slowdown (~17.2% slower)** relative to pure Python serial execution. Phase profiling revealed the native compute region accounted for only **$p = 0.0444\%$** of runtime (Amdahl $4\times$ theoretical ceiling = `1.00033×`), while cross-language input packing and Python object reconstruction added **15.3%** overhead—empirically validating why Amdahl gating must precede any FFI migration.
+- Amdahl, G. M. (1967). *Validity of the single processor approach to achieving large scale computing capabilities*. Proc. AFIPS Spring Joint Computer Conference, 483–485. DOI: `10.1145/1465482.1465560`.
+- pybind11 Contributors. *pybind11 Documentation — Python/C++ Binding & Buffer Protocol*. https://pybind11.readthedocs.io/
+- Williams, S., Waterman, A., & Patterson, D. (2009). *Roofline: An Insightful Visual Performance Model for Multicore Architectures*. Communications of the ACM, 52(4), 65–76.
+

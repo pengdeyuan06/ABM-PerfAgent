@@ -20,20 +20,18 @@ Consider $N$ agents on a $W \times H$ grid with vision radius $R$ over $T$ steps
 
 ## 3. Safe Refactoring Blueprints
 1. **Lazy Static-Grid Neighborhood Memoization**: Cache `tuple(cell.get_neighborhood(radius, include_center=...))` on the model/grid keyed by `(cell.coordinate, radius, include_center)`. Preserve the **exact iteration order** returned by the original `get_neighborhood` call!
-2. **Direct Array / Attribute Hoisting**: Bind `sugar_arr = self.model.grid.sugar.data` (or equivalent NumPy array) and local `cell.coordinate` unpacking outside inner comprehensions; check `not cell._agents` (or `len(cell.agents) == 0`) instead of multi-layer property wrappers where semantics match identically.
+2. **Direct Array / Attribute Hoisting**: Bind underlying 2D array buffers (or native Python list buffers) and local coordinate unpacking outside inner comprehensions; avoid redundant multi-layer property wrappers inside tight per-cell loops where semantics match identically.
 3. **Single-Pass Candidate Filtering**: Compute scores/distances once per candidate, track `max_val` or pair `(cell, val)` in a tuple list, and filter using the exact same `math.isclose` tolerances.
-4. **Hoist Agent-Constant Derived Parameters**: Compute immutable agent parameters (such as normalized Cobb-Douglas exponents or static vision bounds) once in `__init__` rather than on every candidate evaluation.
+4. **Hoist Agent-Constant Derived Parameters**: Compute immutable agent parameters (such as normalized preference weights or static vision bounds) once during initialization rather than on every candidate evaluation.
 
 ## 4. Determinism Invariants (CRITICAL FOR SPATIAL ABMs!)
 - **Tie-Breaking Order Preservation**: Spatial agents frequently choose via `self.random.choice(final_candidates)`. Changing the iteration order of cached neighborhood cells changes which element sits at index $i$ of `final_candidates`, causing `random.choice` to pick a different cell and triggering an immediate **butterfly effect** across the entire grid!
 - **Exact `math.isclose` & IEEE 754 Arithmetic**: Do NOT replace `math.sqrt(dx**2 + dy**2)` inside `math.isclose(..., rel_tol=1e-2)` with squared distance `dx*dx + dy*dy` unless the relative tolerance is mathematically equivalent — `rel_tol` on $d$ differs from `rel_tol` on $d^2$ ($2\times$ tighter!), which can include or drop a boundary candidate cell!
 - **Exact PRNG Consumption**: Never skip a `random.choice` call even when `len(final_candidates) == 1`, because `random.choice([x])` still advances the PRNG state (`_randbelow(1)` vs `choice` implementation)!
 
-## References & Empirical Provenance
+## References
 
-- **Authoritative Sources**:
-  - Project Mesa Contributors. *Mesa 3.5 Official Documentation — Discrete Spaces (`OrthogonalVonNeumannGrid`, `Cell`, `PropertyLayer`)*. https://mesa.readthedocs.io/
-  - Epstein, J. M., & Axtell, R. (1996). *Growing Artificial Societies: Social Science from the Bottom Up*. Brookings Institution Press / MIT Press.
-  - Python Software Foundation. *`math.isclose` & `random.Random` Documentation*. https://docs.python.org/3/library/math.html
-- **Empirical Provenance**:
-  - **ABM-PerfAgent Empirical Study (2026)**: Simulation-only `cProfile` on unmodified official Mesa 3.5.4 `SugarscapeG1mt` (50 steps, 200 traders, 3,925 bilateral trades) showed redundant static-grid `get_neighborhood` calls (`12,810×`), `PropertyLayer` descriptor getters (`379,448×`), and repeated constant exponent evaluations (`278,760×`). Memoizing static neighbor tuples in exact original order, using native Python float buffers synced per step, and hoisting immutable agent constants yielded a verified **1.45×** paired simulation speedup (95% CI `[1.447, 1.449]`) with 100% bit-exact agreement across all 50 steps and both Python and NumPy PRNG states.
+- Epstein, J. M., & Axtell, R. (1996). *Growing Artificial Societies: Social Science from the Bottom Up*. Brookings Institution Press / MIT Press.
+- Python Software Foundation. *Descriptor HowTo Guide & `math.isclose` / `random.Random` Documentation*. https://docs.python.org/3/howto/descriptor.html
+- Wilensky, U., & Rand, W. (2015). *An Introduction to Agent-Based Modeling: Modeling Natural, Social, and Engineered Complex Systems*. MIT Press.
+

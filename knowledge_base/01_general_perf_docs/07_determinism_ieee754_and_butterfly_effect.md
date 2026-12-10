@@ -21,12 +21,9 @@ In Multi-Agent Simulations with discrete decisions (limit-order price matching, 
 5. **Step-by-Step Full-State Verification**:
    - Never validate an ABM optimization by eyeballing summary plots alone. Always verify step-by-step macro metrics, micro agent/event logs, full logical environment state, and final PRNG state hashes—and report exact `first_divergence_step` upon any mismatch.
 
-## References & Empirical Provenance
+## References
 
-- **Authoritative Sources**:
-  - IEEE Computer Society (2019). *IEEE Std 754-2019: IEEE Standard for Floating-Point Arithmetic*. DOI: `10.1109/IEEESTD.2019.8766229`.
-  - Goldberg, D. (1991). *What Every Computer Scientist Should Know About Floating-Point Arithmetic*. ACM Computing Surveys, 23(1), 5–48. DOI: `10.1145/103162.103163`.
-  - Hirano, M., Takata, R., & Izumi, K. (2023). *PAMS: Platform for Artificial Market Simulations*. arXiv:2309.10729. DOI: `10.48550/arXiv.2309.10729`.
-  - Chiarella, C., & Iori, G. (2002). *A simulation analysis of the microstructure of double auction markets*. Quantitative Finance, 2(5), 346–353. DOI: `10.1088/1469-7688/2/5/303`.
-- **Empirical Provenance**:
-  - **CoreOrder Empirical Study (Parallel Team, SUFE, 2026)**: Enforcing strict RNG–Compute decoupling and independent-process step-by-step full-state verification (trading events, step prices, accounts, logical order books, and PRNG state) passed **485/485** candidate runs on x86 and **100/100** parameter-sweep trajectories on Apple M5 (x86 CISC → ARM RISC cross-ISA portability). In ABM-PerfAgent fault-injection tests, a single off-by-one expiration boundary immediately triggered a deterministic catch at `first_divergence_step=6, channel=expirations`.
+- IEEE Computer Society (2019). *IEEE Std 754-2019: IEEE Standard for Floating-Point Arithmetic*. DOI: `10.1109/IEEESTD.2019.8766229`.
+- Goldberg, D. (1991). *What Every Computer Scientist Should Know About Floating-Point Arithmetic*. ACM Computing Surveys, 23(1), 5–48. DOI: `10.1145/103162.103163`.
+- Python Software Foundation. *`PYTHONHASHSEED` & `random.Random.getstate()` Documentation*. https://docs.python.org/3/using/cmdline.html#envvar-PYTHONHASHSEED
+

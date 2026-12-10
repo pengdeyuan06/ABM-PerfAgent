@@ -137,6 +137,20 @@ class AcceptRequest(BaseModel):
     promote_to_workspace: bool = False
 
 
+class OnboardRequest(BaseModel):
+    """Zero-boilerplate auto-onboarding request for any local Python ABM or installed package."""
+
+    source: str
+    target_name: str
+    steps: int = Field(default=50, ge=5, le=1000)
+    seeds: list[int] = Field(default_factory=lambda: [42, 43, 44])
+    repeats: int = Field(default=3, ge=1, le=10)
+    init_kwargs: dict[str, Any] = Field(default_factory=dict)
+    entry_class: str | None = None
+    scenario_class: str | None = None
+    verify_repeatability: bool = True
+
+
 def get_repo_root() -> Path:
     return Path(__file__).resolve().parent.parent
 

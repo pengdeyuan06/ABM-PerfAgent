@@ -89,10 +89,10 @@ cloudflared tunnel --url http://127.0.0.1:8000
    - 先用 `target = mesa` 和 `target = pams` 各跑通 1 次，确认 Dify 的 3 个 HTTP 节点、RAG 召回、IF/ELSE 红绿灯全部畅通；
 2. **正式采数与炫技阶段（一键切换强模型 `gemini-2.5-pro`）**：
    - 把 `llm_diagnose` 和 `llm_patch` 切到强模型，依次跑出 4 组完整实验记录和截图用于 PPT 汇报：
-     - **实验 1（PAMS 深度靶场）**：发现 95.1% 环境热点 → 增量堆 + 过期单 $O(m \cdot n) \to O(n)$ → 100% 确定性通过 + 显著加速 + 跨种子多进程 `sweep.py`；
-     - **实验 2（Mesa 泛化靶场）**：**不改一行工作流代码**，只把 `target` 从 `pams` 切到 `mesa` → 自动发现 `count_rivals_at` 90.7% 热点 → 改 O(1) 网格计数 + 列表过滤 → 100% 确定性通过 + 10×+ 加速；
-     - **实验 3（Prompt + RAG 消融对照）**：用 **Prompt 0（裸 Vibe Prompt）** vs **完整 Dify+RAG+门禁** 对比；
-     - **实验 4（红灯拦截现场 Demo）**：故意触发一次蝴蝶效应漂移（`first_divergence_step`）或防作弊拦截，展示 Dify 自动走红灯回滚并生成 Layer-3 失败记忆卡！
+     - **实验 1（PAMS 深度靶场）**：发现 95.0% 环境热点 → 增量堆 + 过期单 $O(m \cdot n) \to O(n)$ → 100% 确定性通过（4.91×，Gemini 4 Neon 1 轮触发 `STOP_GOAL_ACHIEVED`）+ 跨种子多进程 `sweep.py`；
+     - **实验 2（官方 Mesa 3.5.4 `SugarscapeG1mt` 泛化靶场）**：**不改一行工作流代码**，只把 `target` 从 `pams` 切到 `mesa` → 自动发现 `Trader.move` / `PropertyLayer` 标量装箱热点 → 100% 确定性通过（1.41×，真实抓出 1-ULP 浮点漂移 & 网格层漂移并自动回滚自纠）；
+     - **实验 3（零样板自动接入 `onboard_abm`）**：一句自然语言零代码接入未见过的 `mesa.examples.basic.schelling`（2.01×，1 轮通关）或 `mesa.examples.advanced.wolf_sheep`（1.31×）；
+     - **实验 4（Prompt + RAG + 模型对比 & 红灯拦截）**：对比轻模型（3.5 Flash）vs 强模型（Gemini 4 Neon），展示自动走红灯回滚并生成 Layer-3 失败记忆卡！
 
 ---
 
@@ -103,14 +103,15 @@ cloudflared tunnel --url http://127.0.0.1:8000
 1. **导入自定义工具（2 分钟）**：
    - 点顶部 **工具（Tools）→ 自定义（Custom）→ 创建自定义工具**，命名为 `ABM-PerfAgent-Tools`；
    - 打开本地 [dify/openapi_tools.json](openapi_tools.json)，把第 9 行的 `https://REPLACE_WITH_YOUR_TUNNEL.trycloudflare.com` 换成你终端 2 跑出来的真实 `cloudflared` 地址，全文复制粘贴进 Schema 框；
-   - 鉴权方式选 **API Key → 自定义 Header**，Header 名填 `X-API-Key`，值填 `perfagent-dev-key`，点保存（立刻看到 6 个工具：`start_session`、`profile_abm`、`apply_and_verify`、`run_benchmark`、`accept_patch`、`rollback_patch`）。
+   - 鉴权方式选 **API Key → 自定义 Header**，Header 名填 `X-API-Key`，值填 `perfagent-dev-key`，点保存（立刻看到 7 个工具：`onboard_abm`、`start_session`、`profile_abm`、`apply_and_verify`、`run_benchmark`、`accept_patch`、`rollback_patch`）。
 2. **创建 Agent 应用（1 分钟）**：
    - 点 **工作室 → 创建空白应用 → Agent**，命名为 `ABM-PerfAgent (Autonomous Loop)`；
    - **提示词**：复制 [dify/agent_system_prompt.md](agent_system_prompt.md) 里的英文 System Prompt；
    - **知识库**：添加 `ABM-PerfAgent-KB`；
-   - **工具**：勾选全部 6 个 `ABM-PerfAgent-Tools`；
-   - **右上角 Agent 设置**：策略选 **`Function Calling`**，**最大迭代次数设为 `8`**（与后端 5 大硬终止条件形成双层保险！）；
-   - **模型**：联调用 `gemini-2.5-flash`（免费），最终出汇报数据与截图时一键切 `gemini-2.5-pro`。
+   - **工具**：勾选全部 7 个 `ABM-PerfAgent-Tools`；
+   - **右上角 Agent 设置**：策略选 **`Function Calling`**，**最大迭代次数设为 `15`**（与后端 5 大硬终止条件形成双层保险！）；
+   - **模型**：联调用免费 Flash（如 `gemini-3.5-flash` / `gemini-2.5-flash`），最终出汇报数据与截图时一键切强模型（如 `gemini-4-neon` 思考档位设 `medium` 或 `gemini-2.5-pro`）。
 3. **测试指令示例**：
    - 金融 ABM 靶场：`请优化 target="pams"，严格保证逐交易步与PRNG确定性，目标加速至少 2.0x，最多尝试 3 轮，连续失败 2 次自动停止。`
    - 官方 Mesa 靶场：`请优化 target="mesa"（官方 SugarscapeG1mt），严格保证50步全部交易与双随机流零漂移，目标加速至少 1.25x，最多尝试 3 轮。`
+   - 零样板一键接入 + 优化新仓库：`请先调用 onboard_abm 一键接入 source="mesa.examples.basic.schelling"，target_name="schelling"，steps=60；确认 repeatability_check 通过后，立即优化 target="schelling"，目标加速至少 1.20x，最多尝试 3 轮，连续失败 2 次自动停止。`

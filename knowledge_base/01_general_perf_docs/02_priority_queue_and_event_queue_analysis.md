@@ -35,11 +35,10 @@ When removing $m$ arbitrary (non-root) elements from a binary heap of size $n$:
   2. Comparison keys do not mutate while elements reside in the heap.
 - Any verification harness MUST compare heaps by their **logical sorted priority sequence**, never by raw internal list index order.
 
-## References & Empirical Provenance
+## References
 
-- **Authoritative Sources**:
-  - Python Software Foundation. *`heapq` — Heap queue algorithm (CPython implementation)*. https://docs.python.org/3/library/heapq.html
-  - Floyd, R. W. (1964). *Algorithm 245: Treesort 3* (Bottom-up $O(n)$ heap construction). Communications of the ACM, 7(12), 701.
-  - Linux `perf` Contributors. *`perf-stat`: Hardware Performance Monitoring Unit (PMU) Counters*. https://github.com/gregkh/linux/blob/v6.8.12/tools/perf/Documentation/perf-stat.txt
-- **Empirical Provenance**:
-  - **CoreOrder Empirical Study (Parallel Team, SUFE, 2026)**: On deep priority-queue workloads ($n_{\text{median}} = 1{,}061$, $k_{\text{median}} = 2$), replacing full-side `heapq.heapify` with incremental `heapq.heappush` reduced heap-restoration comparisons by **98.8%** (`7,955,141 → 93,115`) and accelerated simulation phases up to **16.70×–16.96×**. User-space Linux `perf` PMU counts confirmed that although pipeline IPC decreased to **79.4%** of baseline (`4.194 → 3.331`), dynamic retired instructions ($IC$) dropped by **67.2%**, yielding a **58.7%** net reduction in cumulative CPU cycles.
+- Python Software Foundation. *`heapq` — Heap queue algorithm (CPython implementation)*. https://docs.python.org/3/library/heapq.html
+- Floyd, R. W. (1964). *Algorithm 245: Treesort 3* (Bottom-up $O(n)$ heap construction). Communications of the ACM, 7(12), 701.
+- Linux `perf` Contributors. *`perf-stat`: Hardware Performance Monitoring Unit (PMU) Counters*. https://github.com/gregkh/linux/blob/v6.8.12/tools/perf/Documentation/perf-stat.txt
+- Hennessy, J. L., & Patterson, D. A. *Computer Architecture: A Quantitative Approach* (CPU Performance Equation: $T_{\text{CPU}} = IC \times \text{CPI} / f$).
+

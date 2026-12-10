@@ -22,10 +22,9 @@ End-to-end benchmarks often measure **0.97×–1.00×** (no gain or slight regre
   1. The kernel accounts for a large Amdahl fraction ($p > 25\%$); AND
   2. You confirm via compiler vectorization reports or disassembly that vector instructions (`vaddpd`, `vmulpd`, `fmla`) are actually emitted (using vector math libraries if `log`/`exp` are present), OR that a pure single-column sweep dominates memory bandwidth.
 
-## References & Empirical Provenance
+## References
 
-- **Authoritative Sources**:
-  - Gruber, B. M., Amadio, G., Blomer, J., Matthes, A., Widera, R., & Bussmann, M. (2023). *LLAMA: The Low-Level Abstraction for Memory Access*. Software: Practice and Experience, 53(1), 115–141. DOI: `10.1002/spe.3077`.
-  - GNU Project. *GCC Auto-Vectorization & Diagnostic Flags (`-fopt-info-vec-missed`)*. https://gcc.gnu.org/projects/tree-ssa/vectorization.html
-- **Empirical Provenance**:
-  - **CoreOrder Empirical Study (Parallel Team, SUFE, 2026)**: Comparing 112 B AoS records against 8 B-strided SoA arrays (aligned to 64 B cache lines) across deep-book and multi-market workloads yielded SoA/AoS speed ratios of **0.971×–0.998×** (no reliable gain). Inspecting GCC 13.3 disassembly (`objdump`) directly revealed external scalar library calls (`call <log@plt>`, `call <exp@plt>`) and conditional branches inside the loop body, which blocked cross-record SIMD auto-vectorization and caused multi-column scalar access dilution.
+- Gruber, B. M., Amadio, G., Blomer, J., Matthes, A., Widera, R., & Bussmann, M. (2023). *LLAMA: The Low-Level Abstraction for Memory Access*. Software: Practice and Experience, 53(1), 115–141. DOI: `10.1002/spe.3077`.
+- GNU Project. *GCC Auto-Vectorization & Diagnostic Flags (`-fopt-info-vec-missed`)*. https://gcc.gnu.org/projects/tree-ssa/vectorization.html
+- Drepper, U. (2007). *What Every Programmer Should Know About Memory*. Red Hat, Inc.
+

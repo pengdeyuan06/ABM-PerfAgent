@@ -36,11 +36,9 @@ In CPython, algorithmic complexity is multiplied by **Python object dispatch cos
 - Single-pass list comprehension filtering (`[y for y in items if id(y) not in drop_ids]`) preserves the **exact relative order** of all surviving elements.
 - Never iterate over a `set` to emit logs, execute actions, or draw random numbers, because `set` iteration order depends on object memory addresses / hash randomization. Always iterate over the original ordered `list` or insertion-ordered `dict`.
 
-## References & Empirical Provenance
+## References
 
-- **Authoritative Sources**:
-  - Python Software Foundation. *TimeComplexity — Official CPython Container Complexity Reference*. https://wiki.python.org/moin/TimeComplexity
-  - Python Software Foundation. *Built-in Types (`list`, `set`, `dict` insertion-order guarantee since Python 3.7)*. https://docs.python.org/3/library/stdtypes.html
-  - NumPy Developers. *Scalars — NumPy Scalar Types vs. Python Built-in Numerics*. https://numpy.org/doc/stable/reference/arrays.scalars.html
-- **Empirical Provenance**:
-  - **ABM-PerfAgent Empirical Study (2026)**: Simulation-only profiling on upstream PAMS 0.3.0 revealed `list.remove` inside batch loops consuming 33.2% cumulative time via millions of `__eq__` / `typing.cast` calls; replacing with `set`-ID single-pass filtering eliminated $O(m \cdot n)$ removal overhead. On official Mesa 3.5.4 `SugarscapeG1mt`, replacing boxed `np.float64` scalar indexing with native Python `float` 2D lists lifted verified paired speedup from `1.06x` to `1.45x` (95% CI `[1.447, 1.449]`) at 100% step-by-step determinism.
+- Python Software Foundation. *TimeComplexity — Official CPython Container Complexity Reference*. https://wiki.python.org/moin/TimeComplexity
+- Python Software Foundation. *Built-in Types (`list`, `set`, `dict` insertion-order guarantee since Python 3.7)*. https://docs.python.org/3/library/stdtypes.html
+- NumPy Developers. *Scalars — NumPy Scalar Types vs. Python Built-in Numerics*. https://numpy.org/doc/stable/reference/arrays.scalars.html
+

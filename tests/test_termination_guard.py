@@ -21,6 +21,7 @@ def test_openapi_schema_matches_fastapi_routes() -> None:
     assert spec["openapi"] == "3.0.3"
     app_paths = {route.path for route in app.routes}
     expected_paths = {
+        "/onboard",
         "/session/start",
         "/profile",
         "/apply_and_verify",

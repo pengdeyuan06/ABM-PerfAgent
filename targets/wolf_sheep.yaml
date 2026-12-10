@@ -1,0 +1,116 @@
+name: wolf_sheep
+framework: Mesa (Auto-Onboarded)
+domain: spatial_or_social_abm
+description: Auto-onboarded ABM target `wolf_sheep` from `mesa.examples.advanced.wolf_sheep`
+  (entry `benchmarks.onboarded_wolf_sheep.model:WolfSheep`, zero hand-written runner/verifier;
+  powered by perfagent.auto_harness).
+pythonpath_entries:
+- .
+editable_paths:
+- benchmarks/onboarded_wolf_sheep/agents.py
+- benchmarks/onboarded_wolf_sheep/model.py
+protected_paths:
+- targets
+- perfagent
+- tests
+- vendor
+abm_phases:
+  environment_state:
+  - discrete_space/cell.py
+  - discrete_space/grid.py
+  - discrete_space/property_layer.py
+  - discrete_space/cell_collection.py
+  - get_neighborhood
+  - neighborhood
+  - is_empty
+  - property_layer
+  - datacollection.py
+  - order_book
+  - market
+  agent_decision:
+  - act
+  - decide
+  - feed
+  - get_eaten
+  - move
+  - regrow
+  - spawn_offspring
+  - step
+  - trade
+  - update
+  - agents.py
+  scheduler_rng:
+  - agentset.py
+  - shuffle
+  - random.py
+  - model.py:step
+  - time/events.py
+abm_characteristics:
+  intra_step_sync_barrier: true
+  typical_intra_step_batch_size: 200
+  supports_cross_seed_parallel: true
+  rng_decoupling_required: true
+  shared_environment_type: Spatial Grid / Discrete Space + Multi-Agent State
+workload:
+  profile_cmd:
+  - '{python}'
+  - -m
+  - perfagent.auto_harness
+  - run
+  - --entry
+  - benchmarks.onboarded_wolf_sheep.model:WolfSheep
+  - --steps
+  - '80'
+  - --seed
+  - '{seed}'
+  - --scenario
+  - benchmarks.onboarded_wolf_sheep.model:WolfSheepScenario
+  - --init-kwargs-b64
+  - eyJ3aWR0aCI6MzAsImhlaWdodCI6MzAsImluaXRpYWxfc2hlZXAiOjM1MCwiaW5pdGlhbF93b2x2ZXMiOjM1LCJzaGVlcF9yZXByb2R1Y2UiOjAuMDYsIndvbGZfcmVwcm9kdWNlIjowLjAzLCJncmFzc19yZWdyb3d0aF90aW1lIjoxMH0=
+  - --profile-out
+  - '{prof_path}'
+  bench_cmd:
+  - '{python}'
+  - -m
+  - perfagent.auto_harness
+  - run
+  - --entry
+  - benchmarks.onboarded_wolf_sheep.model:WolfSheep
+  - --steps
+  - '80'
+  - --seed
+  - '{seed}'
+  - --scenario
+  - benchmarks.onboarded_wolf_sheep.model:WolfSheepScenario
+  - --init-kwargs-b64
+  - eyJ3aWR0aCI6MzAsImhlaWdodCI6MzAsImluaXRpYWxfc2hlZXAiOjM1MCwiaW5pdGlhbF93b2x2ZXMiOjM1LCJzaGVlcF9yZXByb2R1Y2UiOjAuMDYsIndvbGZfcmVwcm9kdWNlIjowLjAzLCJncmFzc19yZWdyb3d0aF90aW1lIjoxMH0=
+  seeds:
+  - 42
+  - 43
+  repeats: 2
+  timeout_s: 60
+verify:
+  cmd:
+  - '{python}'
+  - -m
+  - perfagent.auto_harness
+  - verify
+  - --entry
+  - benchmarks.onboarded_wolf_sheep.model:WolfSheep
+  - --steps
+  - '80'
+  - --seed
+  - '{seed}'
+  - --scenario
+  - benchmarks.onboarded_wolf_sheep.model:WolfSheepScenario
+  - --init-kwargs-b64
+  - eyJ3aWR0aCI6MzAsImhlaWdodCI6MzAsImluaXRpYWxfc2hlZXAiOjM1MCwiaW5pdGlhbF93b2x2ZXMiOjM1LCJzaGVlcF9yZXByb2R1Y2UiOjAuMDYsIndvbGZfcmVwcm9kdWNlIjowLjAzLCJncmFzc19yZWdyb3d0aF90aW1lIjoxMH0=
+  - --repo-root
+  - '{repo_root}'
+  strict_determinism: true
+  checks:
+  - universal_step_agent_states_hex_float
+  - universal_environment_grids_sha256
+  - universal_model_scalars_and_datacollector
+  - universal_python_and_numpy_prng_states
+  timeout_s: 60

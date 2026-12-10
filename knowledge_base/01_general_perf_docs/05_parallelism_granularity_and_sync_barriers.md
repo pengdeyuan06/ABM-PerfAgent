@@ -28,10 +28,9 @@ This creates two completely different levels of parallelism:
 ## 2. Diagnostic Decision Rule
 - If `intra_step_sync_barrier == true` and `typical_intra_step_batch_size < 1024`: **NEVER propose intra-step Python threads or C++ thread pools**; optimize single-core environment algorithms first, and parallelize multi-seed experiments across processes.
 
-## References & Empirical Provenance
+## References
 
-- **Authoritative Sources**:
-  - Huang, T.-W., Lin, D.-L., Lin, C.-X., & Lin, Y. (2022). *Taskflow: A Lightweight Parallel and Heterogeneous Task Graph Computing System*. IEEE Transactions on Parallel and Distributed Systems, 33(6), 1303–1320. DOI: `10.1109/TPDS.2021.3104255`.
-  - Python Software Foundation. *`concurrent.futures.ProcessPoolExecutor` Documentation*. https://docs.python.org/3/library/concurrent.futures.html
-- **Empirical Provenance**:
-  - **CoreOrder Empirical Study (Parallel Team, SUFE, 2026)**: Running 4 Taskflow worker threads inside an online simulation step with batch size $B = 256$ and static grain $G = 128$ generated only 2 ready tasks (50% worker starvation + join barrier latency), regressing to **0.934×** vs. single-threaded C++. Decoupled offline fixed-input replay located the true granularity breakeven: `0.768×` at 2,048 rows, rising to **`1.200×`** at 4,096 rows and **`1.629×`** at 8,192 rows. Lifting parallelism to lock-free **inter-seed multiprocessing** (`benchmarks/pams_abm/sweep.py`) achieved immediate multi-core scaling with **100% per-seed trajectory equivalence**.
+- Huang, T.-W., Lin, D.-L., Lin, C.-X., & Lin, Y. (2022). *Taskflow: A Lightweight Parallel and Heterogeneous Task Graph Computing System*. IEEE Transactions on Parallel and Distributed Systems, 33(6), 1303–1320. DOI: `10.1109/TPDS.2021.3104255`.
+- Python Software Foundation. *`concurrent.futures.ProcessPoolExecutor` Documentation*. https://docs.python.org/3/library/concurrent.futures.html
+- Herlihy, M., & Shavit, N. *The Art of Multiprocessor Programming* (Synchronization Barriers & Task Granularity).
+

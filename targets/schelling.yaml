@@ -1,0 +1,109 @@
+name: schelling
+framework: Mesa (Auto-Onboarded)
+domain: spatial_or_social_abm
+description: Auto-onboarded ABM target `schelling` from `mesa.examples.basic.schelling`
+  (entry `benchmarks.onboarded_schelling.model:Schelling`, zero hand-written runner/verifier;
+  powered by perfagent.auto_harness).
+pythonpath_entries:
+- .
+editable_paths:
+- benchmarks/onboarded_schelling/agents.py
+- benchmarks/onboarded_schelling/model.py
+protected_paths:
+- targets
+- perfagent
+- tests
+- vendor
+abm_phases:
+  environment_state:
+  - discrete_space/cell.py
+  - discrete_space/grid.py
+  - discrete_space/property_layer.py
+  - discrete_space/cell_collection.py
+  - get_neighborhood
+  - neighborhood
+  - is_empty
+  - property_layer
+  - datacollection.py
+  - order_book
+  - market
+  agent_decision:
+  - act
+  - assign_state
+  - decide
+  - feed
+  - move
+  - step
+  - trade
+  - update
+  - agents.py
+  scheduler_rng:
+  - agentset.py
+  - shuffle
+  - random.py
+  - model.py:step
+  - time/events.py
+abm_characteristics:
+  intra_step_sync_barrier: true
+  typical_intra_step_batch_size: 200
+  supports_cross_seed_parallel: true
+  rng_decoupling_required: true
+  shared_environment_type: Spatial Grid / Discrete Space + Multi-Agent State
+workload:
+  profile_cmd:
+  - '{python}'
+  - -m
+  - perfagent.auto_harness
+  - run
+  - --entry
+  - benchmarks.onboarded_schelling.model:Schelling
+  - --steps
+  - '60'
+  - --seed
+  - '{seed}'
+  - --scenario
+  - benchmarks.onboarded_schelling.model:SchellingScenario
+  - --profile-out
+  - '{prof_path}'
+  bench_cmd:
+  - '{python}'
+  - -m
+  - perfagent.auto_harness
+  - run
+  - --entry
+  - benchmarks.onboarded_schelling.model:Schelling
+  - --steps
+  - '60'
+  - --seed
+  - '{seed}'
+  - --scenario
+  - benchmarks.onboarded_schelling.model:SchellingScenario
+  seeds:
+  - 42
+  - 43
+  - 44
+  repeats: 3
+  timeout_s: 60
+verify:
+  cmd:
+  - '{python}'
+  - -m
+  - perfagent.auto_harness
+  - verify
+  - --entry
+  - benchmarks.onboarded_schelling.model:Schelling
+  - --steps
+  - '60'
+  - --seed
+  - '{seed}'
+  - --scenario
+  - benchmarks.onboarded_schelling.model:SchellingScenario
+  - --repo-root
+  - '{repo_root}'
+  strict_determinism: true
+  checks:
+  - universal_step_agent_states_hex_float
+  - universal_environment_grids_sha256
+  - universal_model_scalars_and_datacollector
+  - universal_python_and_numpy_prng_states
+  timeout_s: 60

@@ -175,7 +175,7 @@ def profile_target(
     md_lines = [
         f"### ABM Profile Report: `{target.name}` ({target.framework}, seed={chosen_seed})",
         f"- **Total profiled self-time**: `{total_self_s:.4f}s`",
-        f"- **Editable files**: `{', '.join(target.editable_paths)}`",
+        f"- **Editable files**: `{', '.join(target.editable_paths)}` (verbatim full source included in `editable_sources` JSON field — read it directly before patching; `symbol_edits` accepts `'ClassName.method_name'` or full `'ClassName'`)",
         "",
         "#### ABM 4-Phase Breakdown & Amdahl Ceilings",
         "| ABM Phase | Self Time (s) | Share (%) | Amdahl Ceiling (4x) | Amdahl Ceiling (inf) |",
@@ -212,6 +212,14 @@ def profile_target(
         f"Preserve strict determinism, PRNG draw order, and IEEE 754 semantics."
     )
 
+    # Include verbatim editable target source files (read-only exam paper, zero spoilers)
+    # so Dify Agents never hallucinate nonexistent attributes from truncated RAG chunks.
+    editable_sources: dict[str, str] = {}
+    for rel in target.editable_paths:
+        src_path = root / rel
+        if src_path.is_file():
+            editable_sources[rel] = src_path.read_text(encoding="utf-8")
+
     return {
         "ok": True,
         "target": target.name,
@@ -225,6 +233,7 @@ def profile_target(
         "abm_advisories": advisories,
         "editable_paths": target.editable_paths,
         "protected_paths": target.protected_paths,
+        "editable_sources": editable_sources,
         "rag_query": rag_query,
         "summary_markdown": "\n".join(md_lines),
     }

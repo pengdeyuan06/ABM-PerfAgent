@@ -12,6 +12,44 @@
     }
   ],
   "paths": {
+    "/onboard": {
+      "post": {
+        "operationId": "onboard_abm",
+        "summary": "Zero-boilerplate auto-onboarding of a new Python ABM repo/file/package",
+        "description": "Statically inspects any local Python ABM script/directory or installed package (e.g. 'mesa.examples.advanced.wolf_sheep'), auto-generates targets/<name>.yaml + Layer-2 RAG chunks with 0 lines of custom runner/verifier code, and verifies intrinsic repeatability + simulation-only profile.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["source", "target_name"],
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "description": "Path to local ABM .py file/directory OR installed dotted Python package (e.g. 'mesa.examples.advanced.wolf_sheep' or 'mesa.examples.basic.schelling')."
+                  },
+                  "target_name": {
+                    "type": "string",
+                    "description": "Short lowercase identifier for the newly onboarded target (e.g. 'wolf_sheep')."
+                  },
+                  "steps": {
+                    "type": "integer",
+                    "default": 50,
+                    "description": "Simulation steps per run (default 50)."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Onboarding report with repeatability check, generated contract path, and dominant ABM phase."
+          }
+        }
+      }
+    },
     "/session/start": {
       "post": {
         "operationId": "start_session",
@@ -27,8 +65,7 @@
                 "properties": {
                   "target": {
                     "type": "string",
-                    "enum": ["pams", "mesa"],
-                    "description": "ABM target name ('pams' or 'mesa')."
+                    "description": "ABM target name (e.g. 'pams', 'mesa', 'wolf_sheep', or any target created by onboard_abm)."
                   },
                   "max_attempts": {
                     "type": "integer",
@@ -77,8 +114,7 @@
                 "properties": {
                   "target": {
                     "type": "string",
-                    "enum": ["pams", "mesa"],
-                    "description": "ABM target name."
+                    "description": "ABM target name (e.g. 'pams', 'mesa', or any auto-onboarded target)."
                   },
                   "session_id": {
                     "type": "string",
@@ -116,8 +152,7 @@
                 "properties": {
                   "target": {
                     "type": "string",
-                    "enum": ["pams", "mesa"],
-                    "description": "ABM target name."
+                    "description": "ABM target name (e.g. 'pams', 'mesa', or any auto-onboarded target)."
                   },
                   "session_id": {
                     "type": "string",
@@ -176,8 +211,7 @@
                 "properties": {
                   "target": {
                     "type": "string",
-                    "enum": ["pams", "mesa"],
-                    "description": "ABM target name."
+                    "description": "ABM target name (e.g. 'pams', 'mesa', or any auto-onboarded target)."
                   },
                   "candidate_id": {
                     "type": "string",
@@ -222,7 +256,7 @@
                 "type": "object",
                 "required": ["target", "candidate_id", "session_id", "hypothesis"],
                 "properties": {
-                  "target": { "type": "string", "enum": ["pams", "mesa"] },
+                  "target": { "type": "string", "description": "ABM target name." },
                   "candidate_id": { "type": "string" },
                   "session_id": { "type": "string" },
                   "hypothesis": { "type": "string" },
@@ -256,7 +290,7 @@
                 "type": "object",
                 "required": ["target", "candidate_id", "session_id", "decision", "root_cause"],
                 "properties": {
-                  "target": { "type": "string", "enum": ["pams", "mesa"] },
+                  "target": { "type": "string", "description": "ABM target name." },
                   "candidate_id": { "type": "string" },
                   "session_id": { "type": "string" },
                   "hypothesis": { "type": "string" },

@@ -17,6 +17,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 
 from .benchmark import run_paired_benchmark
 from .ledger import append_ledger_record, read_ledger
+from .onboard import onboard_abm
 from .profiler import profile_target
 from .sandbox import (
     AntiCheatViolationError,
@@ -28,6 +29,7 @@ from .schema import (
     AcceptRequest,
     ApplyAndVerifyRequest,
     BenchmarkRequest,
+    OnboardRequest,
     ProfileRequest,
     RollbackRequest,
     StartSessionRequest,
@@ -49,9 +51,11 @@ app = FastAPI(
     ),
 )
 
-# Keep lightweight in-memory diff/speedup maps and bounded session states
+# Keep lightweight in-memory diff/verify/benchmark maps and bounded session states
 _ACTIVE_DIFFS: dict[str, str] = {}
 _ACTIVE_SPEEDUPS: dict[str, float] = {}
+_ACTIVE_VERIFY: dict[str, dict[str, Any]] = {}
+_ACTIVE_BENCH: dict[str, dict[str, Any]] = {}
 _SESSIONS = SessionManager()
 
 
@@ -72,6 +76,27 @@ def health() -> dict[str, Any]:
 @app.get("/targets", dependencies=[Depends(require_api_key)])
 def get_targets() -> dict[str, Any]:
     return {"targets": list_targets()}
+
+
+@app.post("/onboard", dependencies=[Depends(require_api_key)])
+def post_onboard(req: OnboardRequest) -> dict[str, Any]:
+    """Zero-boilerplate AST auto-onboarding for any Python ABM repo/file/package."""
+    try:
+        return onboard_abm(
+            source=req.source,
+            target_name=req.target_name,
+            steps=req.steps,
+            seeds=req.seeds,
+            repeats=req.repeats,
+            init_kwargs=req.init_kwargs,
+            entry_class=req.entry_class,
+            scenario_class=req.scenario_class,
+            verify_repeatability=req.verify_repeatability,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Onboarding failed: {exc}") from exc
 
 
 @app.post("/session/start", dependencies=[Depends(require_api_key)])
@@ -245,6 +270,7 @@ async def post_apply_and_verify(request: Request) -> dict[str, Any]:
 
     _ACTIVE_DIFFS[ws.candidate_id] = ws.unified_diff
     verify_res = verify_candidate(cfg, candidate_id=ws.candidate_id, seed=req.seed)
+    _ACTIVE_VERIFY[ws.candidate_id] = verify_res
     term = (
         sess.record_verify(passed=verify_res["passed"], anti_cheat_blocked=False, candidate_id=ws.candidate_id)
         if sess is not None
@@ -304,6 +330,7 @@ async def post_benchmark(request: Request) -> dict[str, Any]:
         }
 
     _ACTIVE_SPEEDUPS[cand_id] = float(res.get("speedup_sim", 1.0))
+    _ACTIVE_BENCH[cand_id] = res
     res["session_id"] = req.session_id
     sess = _SESSIONS.get(req.session_id)
     if sess is not None:
@@ -344,6 +371,8 @@ async def post_rollback(request: Request) -> dict[str, Any]:
     req = RollbackRequest.model_validate(raw_obj)
     cand_id = _extract_candidate_id(req.candidate_id)
     diff = _ACTIVE_DIFFS.pop(cand_id, "")
+    verify_res = req.verify_result or _ACTIVE_VERIFY.pop(cand_id, None)
+    bench_res = req.benchmark_result or _ACTIVE_BENCH.pop(cand_id, None)
     removed = remove_candidate(cand_id)
     record = append_ledger_record(
         target=req.target,
@@ -352,8 +381,8 @@ async def post_rollback(request: Request) -> dict[str, Any]:
         decision=req.decision,
         root_cause=req.root_cause,
         diff=diff,
-        verify_result=req.verify_result,
-        benchmark_result=req.benchmark_result,
+        verify_result=verify_res,
+        benchmark_result=bench_res,
     )
     _ACTIVE_SPEEDUPS.pop(cand_id, None)
     sess = _SESSIONS.get(req.session_id)
@@ -381,6 +410,8 @@ async def post_accept(request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     diff = _ACTIVE_DIFFS.pop(cand_id, "")
+    verify_res = req.verify_result or _ACTIVE_VERIFY.pop(cand_id, None)
+    bench_res = req.benchmark_result or _ACTIVE_BENCH.pop(cand_id, None)
     recorded_speedup = req.speedup_sim or _ACTIVE_SPEEDUPS.pop(cand_id, None)
     promoted: list[str] = []
     if req.promote_to_workspace:
@@ -394,8 +425,8 @@ async def post_accept(request: Request) -> dict[str, Any]:
         decision="ACCEPT",
         root_cause="Passed strict ABM determinism gate and seed-stratified paired benchmark.",
         diff=diff,
-        verify_result=req.verify_result,
-        benchmark_result=req.benchmark_result,
+        verify_result=verify_res,
+        benchmark_result=bench_res,
     )
     sess = _SESSIONS.get(req.session_id)
     term = (
@@ -408,6 +439,13 @@ async def post_accept(request: Request) -> dict[str, Any]:
         "promoted_files": promoted,
         "session_id": req.session_id,
         "termination": term,
+        "note": (
+            "Baseline files remain unmodified (promote_to_workspace=false). "
+            "If you attempt another patch to reach a higher speedup, include ALL cumulative "
+            "symbol_edits you want combined against the baseline."
+            if not req.promote_to_workspace
+            else "Promoted candidate files to workspace."
+        ),
         "ledger_record": record,
     }
 
