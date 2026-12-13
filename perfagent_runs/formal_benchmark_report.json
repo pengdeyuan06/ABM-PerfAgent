@@ -1,0 +1,2181 @@
+{
+  "mode": "formal_final",
+  "generated_utc": "2026-12-13T06:54:18.639748+00:00",
+  "git_sha": "956896c",
+  "environment": {
+    "python": "3.13.15",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "AMD64 Family 25 Model 97 Stepping 2, AuthenticAMD",
+    "cpu_count": 32
+  },
+  "noise_floor": {
+    "target": "schelling",
+    "seeds": [
+      42,
+      43,
+      44,
+      45,
+      46,
+      47
+    ],
+    "repeats": 3,
+    "ci_method": "hierarchical_bootstrap_95",
+    "speedup_sim": 1.0004,
+    "ci95_sim": [
+      0.9842,
+      1.0148
+    ],
+    "baseline_sim_median_s": 1.092047,
+    "candidate_sim_median_s": 1.083365,
+    "within_0985_1015": false,
+    "ci_spans_1_0": true,
+    "no_false_positive_above_103": true
+  },
+  "baseline_profiles": {
+    "pams": {
+      "target": "pams",
+      "seed": 42,
+      "profile_wall_s": 13.42,
+      "total_sim_time_s": 12.676972,
+      "dominant_phase": "environment_state",
+      "phase_breakdown_pct": {
+        "environment_state": 91.8,
+        "other": 6.92,
+        "scheduler_rng": 0.71,
+        "agent_decision": 0.56
+      },
+      "editable_subtree_share_pct": 97.53,
+      "editable_amdahl_4x_ceiling": 3.7242,
+      "editable_amdahl_inf_ceiling": 40.5084,
+      "top_editable_hotspots": [
+        {
+          "function": "_execution",
+          "file": "benchmarks/pams_abm/adapter.py",
+          "line": 90,
+          "ncalls": 9600,
+          "direct_self_pct": 0.05,
+          "attributed_pct": 65.31,
+          "cum_pct": 68.13,
+          "amdahl_4x_ceiling": 1.9601,
+          "amdahl_inf_ceiling": 2.8826
+        },
+        {
+          "function": "_check_expired_orders",
+          "file": "benchmarks/pams_abm/adapter.py",
+          "line": 36,
+          "ncalls": 146,
+          "direct_self_pct": 0.05,
+          "attributed_pct": 28.41,
+          "cum_pct": 28.36,
+          "amdahl_4x_ceiling": 1.2707,
+          "amdahl_inf_ceiling": 1.3968
+        },
+        {
+          "function": "_remove",
+          "file": "benchmarks/pams_abm/adapter.py",
+          "line": 23,
+          "ncalls": 1224,
+          "direct_self_pct": 0.01,
+          "attributed_pct": 3.81,
+          "cum_pct": 0.5,
+          "amdahl_4x_ceiling": 1.0294,
+          "amdahl_inf_ceiling": 1.0397
+        }
+      ]
+    },
+    "mesa": {
+      "target": "mesa",
+      "seed": 42,
+      "profile_wall_s": 4.09,
+      "total_sim_time_s": 2.393307,
+      "dominant_phase": "agent_decision",
+      "phase_breakdown_pct": {
+        "agent_decision": 50.91,
+        "other": 24.03,
+        "environment_state": 21.36,
+        "scheduler_rng": 3.71
+      },
+      "editable_subtree_share_pct": 99.68,
+      "editable_amdahl_4x_ceiling": 3.9615,
+      "editable_amdahl_inf_ceiling": 308.396,
+      "top_editable_hotspots": [
+        {
+          "function": "move",
+          "file": "benchmarks/mesa_abm/model.py",
+          "line": 171,
+          "ncalls": 25821,
+          "direct_self_pct": 24.96,
+          "attributed_pct": 48.93,
+          "cum_pct": 64.74,
+          "amdahl_4x_ceiling": 1.5796,
+          "amdahl_inf_ceiling": 1.9579
+        },
+        {
+          "function": "calculate_welfare",
+          "file": "benchmarks/mesa_abm/model.py",
+          "line": 84,
+          "ncalls": 1097087,
+          "direct_self_pct": 11.75,
+          "attributed_pct": 11.75,
+          "cum_pct": 11.75,
+          "amdahl_4x_ceiling": 1.0967,
+          "amdahl_inf_ceiling": 1.1332
+        },
+        {
+          "function": "step",
+          "file": "benchmarks/mesa_abm/model.py",
+          "line": 290,
+          "ncalls": 350,
+          "direct_self_pct": 1.64,
+          "attributed_pct": 8.0,
+          "cum_pct": 99.64,
+          "amdahl_4x_ceiling": 1.0638,
+          "amdahl_inf_ceiling": 1.0869
+        },
+        {
+          "function": "trade_with_neighbors",
+          "file": "benchmarks/mesa_abm/model.py",
+          "line": 216,
+          "ncalls": 25679,
+          "direct_self_pct": 2.25,
+          "attributed_pct": 6.1,
+          "cum_pct": 23.05,
+          "amdahl_4x_ceiling": 1.0479,
+          "amdahl_inf_ceiling": 1.065
+        },
+        {
+          "function": "trade",
+          "file": "benchmarks/mesa_abm/model.py",
+          "line": 141,
+          "ncalls": 98807,
+          "direct_self_pct": 4.93,
+          "attributed_pct": 5.61,
+          "cum_pct": 17.07,
+          "amdahl_4x_ceiling": 1.044,
+          "amdahl_inf_ceiling": 1.0595
+        },
+        {
+          "function": "get_distance",
+          "file": "benchmarks/mesa_abm/model.py",
+          "line": 33,
+          "ncalls": 426398,
+          "direct_self_pct": 3.25,
+          "attributed_pct": 4.66,
+          "cum_pct": 4.62,
+          "amdahl_4x_ceiling": 1.0362,
+          "amdahl_inf_ceiling": 1.0489
+        }
+      ]
+    },
+    "wolf_sheep": {
+      "target": "wolf_sheep",
+      "seed": 42,
+      "profile_wall_s": 4.87,
+      "total_sim_time_s": 3.14087,
+      "dominant_phase": "other",
+      "phase_breakdown_pct": {
+        "other": 36.71,
+        "agent_decision": 27.97,
+        "scheduler_rng": 17.86,
+        "environment_state": 17.46
+      },
+      "editable_subtree_share_pct": 94.88,
+      "editable_amdahl_4x_ceiling": 3.4672,
+      "editable_amdahl_inf_ceiling": 19.5237,
+      "top_editable_hotspots": [
+        {
+          "function": "move",
+          "file": "benchmarks/onboarded_wolf_sheep/agents.py",
+          "line": 68,
+          "ncalls": 105903,
+          "direct_self_pct": 11.3,
+          "attributed_pct": 32.86,
+          "cum_pct": 33.03,
+          "amdahl_4x_ceiling": 1.3271,
+          "amdahl_inf_ceiling": 1.4895
+        },
+        {
+          "function": "get_eaten",
+          "file": "benchmarks/onboarded_wolf_sheep/agents.py",
+          "line": 151,
+          "ncalls": 45810,
+          "direct_self_pct": 0.63,
+          "attributed_pct": 15.15,
+          "cum_pct": 12.91,
+          "amdahl_4x_ceiling": 1.1282,
+          "amdahl_inf_ceiling": 1.1786
+        },
+        {
+          "function": "move",
+          "file": "benchmarks/onboarded_wolf_sheep/agents.py",
+          "line": 115,
+          "ncalls": 42839,
+          "direct_self_pct": 1.63,
+          "attributed_pct": 11.91,
+          "cum_pct": 19.02,
+          "amdahl_4x_ceiling": 1.0981,
+          "amdahl_inf_ceiling": 1.1353
+        },
+        {
+          "function": "<lambda>",
+          "file": "benchmarks/onboarded_wolf_sheep/model.py",
+          "line": 91,
+          "ncalls": 120,
+          "direct_self_pct": 0.09,
+          "attributed_pct": 6.52,
+          "cum_pct": 7.49,
+          "amdahl_4x_ceiling": 1.0514,
+          "amdahl_inf_ceiling": 1.0697
+        },
+        {
+          "function": "step",
+          "file": "benchmarks/onboarded_wolf_sheep/model.py",
+          "line": 140,
+          "ncalls": 120,
+          "direct_self_pct": 0.02,
+          "attributed_pct": 5.66,
+          "cum_pct": 92.27,
+          "amdahl_4x_ceiling": 1.0443,
+          "amdahl_inf_ceiling": 1.06
+        },
+        {
+          "function": "step",
+          "file": "benchmarks/onboarded_wolf_sheep/agents.py",
+          "line": 39,
+          "ncalls": 148742,
+          "direct_self_pct": 3.98,
+          "attributed_pct": 5.43,
+          "cum_pct": 79.88,
+          "amdahl_4x_ceiling": 1.0425,
+          "amdahl_inf_ceiling": 1.0575
+        }
+      ]
+    },
+    "schelling": {
+      "target": "schelling",
+      "seed": 42,
+      "profile_wall_s": 5.23,
+      "total_sim_time_s": 3.443163,
+      "dominant_phase": "environment_state",
+      "phase_breakdown_pct": {
+        "environment_state": 27.38,
+        "scheduler_rng": 25.23,
+        "other": 24.33,
+        "agent_decision": 23.06
+      },
+      "editable_subtree_share_pct": 99.92,
+      "editable_amdahl_4x_ceiling": 3.9903,
+      "editable_amdahl_inf_ceiling": 1239.9306,
+      "top_editable_hotspots": [
+        {
+          "function": "step",
+          "file": "benchmarks/onboarded_schelling/model.py",
+          "line": 90,
+          "ncalls": 60,
+          "direct_self_pct": 0.05,
+          "attributed_pct": 35.38,
+          "cum_pct": 99.91,
+          "amdahl_4x_ceiling": 1.3612,
+          "amdahl_inf_ceiling": 1.5476
+        },
+        {
+          "function": "assign_state",
+          "file": "benchmarks/onboarded_schelling/agents.py",
+          "line": 24,
+          "ncalls": 510120,
+          "direct_self_pct": 21.49,
+          "attributed_pct": 33.07,
+          "cum_pct": 31.78,
+          "amdahl_4x_ceiling": 1.3298,
+          "amdahl_inf_ceiling": 1.4941
+        },
+        {
+          "function": "step",
+          "file": "benchmarks/onboarded_schelling/agents.py",
+          "line": 44,
+          "ncalls": 510120,
+          "direct_self_pct": 1.56,
+          "attributed_pct": 30.48,
+          "cum_pct": 30.7,
+          "amdahl_4x_ceiling": 1.2964,
+          "amdahl_inf_ceiling": 1.4385
+        },
+        {
+          "function": "<genexpr>",
+          "file": "benchmarks/onboarded_schelling/model.py",
+          "line": 64,
+          "ncalls": 253620,
+          "direct_self_pct": 0.57,
+          "attributed_pct": 0.57,
+          "cum_pct": 0.57,
+          "amdahl_4x_ceiling": 1.0043,
+          "amdahl_inf_ceiling": 1.0057
+        },
+        {
+          "function": "<lambda>",
+          "file": "benchmarks/onboarded_schelling/model.py",
+          "line": 63,
+          "ncalls": 60,
+          "direct_self_pct": 0.01,
+          "attributed_pct": 0.41,
+          "cum_pct": 0.98,
+          "amdahl_4x_ceiling": 1.0031,
+          "amdahl_inf_ceiling": 1.0042
+        },
+        {
+          "function": "<lambda>",
+          "file": "benchmarks/onboarded_schelling/model.py",
+          "line": 62,
+          "ncalls": 60,
+          "direct_self_pct": 0.0,
+          "attributed_pct": 0.0,
+          "cum_pct": 0.0,
+          "amdahl_4x_ceiling": 1.0,
+          "amdahl_inf_ceiling": 1.0
+        }
+      ]
+    }
+  },
+  "evaluations": [
+    {
+      "label": "pams_coreorder_single_point",
+      "target": "pams",
+      "patch_source": "targets/formal_highload/patches/coreorder_pams_single_point.patch",
+      "patch_archive_path": "perfagent_runs/formal_artifacts/pams_coreorder_single_point.patch",
+      "patch_sha256": "cf18e4c55f3f0460",
+      "modified_files": [
+        "benchmarks/pams_abm/adapter.py"
+      ],
+      "private_api_warnings": [],
+      "source_meta": {
+        "origin": "CoreOrder faithful single-point _execution incremental heappush"
+      },
+      "verify_seeds": [
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        101,
+        202
+      ],
+      "verify_passed_count": 8,
+      "verify_total_count": 8,
+      "verify_all_8_passed": true,
+      "verify_details": [
+        {
+          "seed": 42,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 612,
+            "total_expirations": 7246,
+            "root_rng_sha256_prefix": "43f9bccd9ecda6df"
+          }
+        },
+        {
+          "seed": 43,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 678,
+            "total_expirations": 7154,
+            "root_rng_sha256_prefix": "1ee19c1143f47636"
+          }
+        },
+        {
+          "seed": 44,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 717,
+            "total_expirations": 7173,
+            "root_rng_sha256_prefix": "ebbd4d715a203492"
+          }
+        },
+        {
+          "seed": 45,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 573,
+            "total_expirations": 7345,
+            "root_rng_sha256_prefix": "e09e97fa1b4a35f2"
+          }
+        },
+        {
+          "seed": 46,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 586,
+            "total_expirations": 7264,
+            "root_rng_sha256_prefix": "48f9e9dbdbb69d30"
+          }
+        },
+        {
+          "seed": 47,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 546,
+            "total_expirations": 7375,
+            "root_rng_sha256_prefix": "fa70016eba5af17b"
+          }
+        },
+        {
+          "seed": 101,
+          "split": "holdout",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 656,
+            "total_expirations": 7213,
+            "root_rng_sha256_prefix": "9ef6f241e271c2fb"
+          }
+        },
+        {
+          "seed": 202,
+          "split": "holdout",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 874,
+            "total_expirations": 6824,
+            "root_rng_sha256_prefix": "1a124970f7465c93"
+          }
+        }
+      ],
+      "baseline_sim_median_s": 3.624462,
+      "candidate_sim_median_s": 1.216937,
+      "speedup_sim": 3.0198,
+      "ci95_sim": [
+        2.8666,
+        3.1826
+      ],
+      "speedup_total": 3.0032,
+      "ci95_total": [
+        2.8514,
+        3.1644
+      ],
+      "ci_method": "hierarchical_bootstrap_95",
+      "verdict": "SIGNIFICANT_SPEEDUP",
+      "editable_subtree_share_pct": 97.53,
+      "editable_amdahl_inf_ceiling": 40.5084,
+      "benchmark_raw": {
+        "ok": true,
+        "target": "pams",
+        "candidate_id": "pams-266e703d",
+        "seeds": [
+          42,
+          43,
+          44,
+          45,
+          46,
+          47
+        ],
+        "repeats": 3,
+        "ci_method": "hierarchical_bootstrap_95",
+        "statistical_warning": null,
+        "verdict": "SIGNIFICANT_SPEEDUP",
+        "should_accept": true,
+        "baseline_sim_median_s": 3.624462,
+        "candidate_sim_median_s": 1.216937,
+        "speedup_sim": 3.0198,
+        "ci95_sim": [
+          2.8666,
+          3.1826
+        ],
+        "baseline_total_median_s": 3.634545,
+        "candidate_total_median_s": 1.227301,
+        "speedup_total": 3.0032,
+        "ci95_total": [
+          2.8514,
+          3.1644
+        ],
+        "per_seed": [
+          {
+            "seed": 42,
+            "baseline_sim_median_s": 3.787523,
+            "candidate_sim_median_s": 1.227456,
+            "paired_sim_speedup": 3.0317,
+            "paired_total_speedup": 3.0171
+          },
+          {
+            "seed": 43,
+            "baseline_sim_median_s": 3.90114,
+            "candidate_sim_median_s": 1.20896,
+            "paired_sim_speedup": 3.1982,
+            "paired_total_speedup": 3.1833
+          },
+          {
+            "seed": 44,
+            "baseline_sim_median_s": 4.016247,
+            "candidate_sim_median_s": 1.214071,
+            "paired_sim_speedup": 3.2696,
+            "paired_total_speedup": 3.2466
+          },
+          {
+            "seed": 45,
+            "baseline_sim_median_s": 3.519558,
+            "candidate_sim_median_s": 1.239537,
+            "paired_sim_speedup": 2.829,
+            "paired_total_speedup": 2.8173
+          },
+          {
+            "seed": 46,
+            "baseline_sim_median_s": 3.592004,
+            "candidate_sim_median_s": 1.20474,
+            "paired_sim_speedup": 2.9817,
+            "paired_total_speedup": 2.963
+          },
+          {
+            "seed": 47,
+            "baseline_sim_median_s": 3.431586,
+            "candidate_sim_median_s": 1.212924,
+            "paired_sim_speedup": 2.818,
+            "paired_total_speedup": 2.8024
+          }
+        ],
+        "summary_markdown": "### Seed-Stratified Paired Benchmark: `pams` (`pams-266e703d`)\n- **Protocol**: 6 seeds × 3 paired repeats (alternating order, trace-free timing, CI method: `hierarchical_bootstrap_95`)\n- **Verdict**: `SIGNIFICANT_SPEEDUP` (`should_accept=True`)\n- **Simulation Phase Speedup**: **3.02x** (95% CI: `[2.867, 3.183]`; median `3.6245s` → `1.2169s`)\n- **Full Process Speedup**: **3.00x** (95% CI: `[2.851, 3.164]`; median `3.6345s` → `1.2273s`)\n\n| Seed | Baseline Sim (s) | Candidate Sim (s) | Paired Sim Speedup |\n| ---: | ---: | ---: | ---: |\n| 42 | 3.7875 | 1.2275 | 3.032x |\n| 43 | 3.9011 | 1.2090 | 3.198x |\n| 44 | 4.0162 | 1.2141 | 3.270x |\n| 45 | 3.5196 | 1.2395 | 2.829x |\n| 46 | 3.5920 | 1.2047 | 2.982x |\n| 47 | 3.4316 | 1.2129 | 2.818x |"
+      }
+    },
+    {
+      "label": "pams_light_flash",
+      "target": "pams",
+      "patch_source": "perfagent_runs/formal_rerun_20261213/artifacts/pams-6ea8f451.patch",
+      "patch_archive_path": "perfagent_runs/formal_artifacts/pams_light_flash.patch",
+      "patch_sha256": "b02c5c0cc0142598",
+      "modified_files": [
+        "benchmarks/pams_abm/adapter.py"
+      ],
+      "private_api_warnings": [],
+      "source_meta": {
+        "origin": "Dify Cloud Agent Method-2 live blind run (zero-leak RAG)"
+      },
+      "verify_seeds": [
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        101,
+        202
+      ],
+      "verify_passed_count": 8,
+      "verify_total_count": 8,
+      "verify_all_8_passed": true,
+      "verify_details": [
+        {
+          "seed": 42,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 612,
+            "total_expirations": 7246,
+            "root_rng_sha256_prefix": "43f9bccd9ecda6df"
+          }
+        },
+        {
+          "seed": 43,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 678,
+            "total_expirations": 7154,
+            "root_rng_sha256_prefix": "1ee19c1143f47636"
+          }
+        },
+        {
+          "seed": 44,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 717,
+            "total_expirations": 7173,
+            "root_rng_sha256_prefix": "ebbd4d715a203492"
+          }
+        },
+        {
+          "seed": 45,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 573,
+            "total_expirations": 7345,
+            "root_rng_sha256_prefix": "e09e97fa1b4a35f2"
+          }
+        },
+        {
+          "seed": 46,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 586,
+            "total_expirations": 7264,
+            "root_rng_sha256_prefix": "48f9e9dbdbb69d30"
+          }
+        },
+        {
+          "seed": 47,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 546,
+            "total_expirations": 7375,
+            "root_rng_sha256_prefix": "fa70016eba5af17b"
+          }
+        },
+        {
+          "seed": 101,
+          "split": "holdout",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 656,
+            "total_expirations": 7213,
+            "root_rng_sha256_prefix": "9ef6f241e271c2fb"
+          }
+        },
+        {
+          "seed": 202,
+          "split": "holdout",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 874,
+            "total_expirations": 6824,
+            "root_rng_sha256_prefix": "1a124970f7465c93"
+          }
+        }
+      ],
+      "baseline_sim_median_s": 3.692514,
+      "candidate_sim_median_s": 0.470871,
+      "speedup_sim": 7.9209,
+      "ci95_sim": [
+        7.5858,
+        8.2492
+      ],
+      "speedup_total": 7.7776,
+      "ci95_total": [
+        7.4529,
+        8.0969
+      ],
+      "ci_method": "hierarchical_bootstrap_95",
+      "verdict": "SIGNIFICANT_SPEEDUP",
+      "editable_subtree_share_pct": 97.53,
+      "editable_amdahl_inf_ceiling": 40.5084,
+      "benchmark_raw": {
+        "ok": true,
+        "target": "pams",
+        "candidate_id": "pams-55e7e4ef",
+        "seeds": [
+          42,
+          43,
+          44,
+          45,
+          46,
+          47
+        ],
+        "repeats": 3,
+        "ci_method": "hierarchical_bootstrap_95",
+        "statistical_warning": null,
+        "verdict": "SIGNIFICANT_SPEEDUP",
+        "should_accept": true,
+        "baseline_sim_median_s": 3.692514,
+        "candidate_sim_median_s": 0.470871,
+        "speedup_sim": 7.9209,
+        "ci95_sim": [
+          7.5858,
+          8.2492
+        ],
+        "baseline_total_median_s": 3.701516,
+        "candidate_total_median_s": 0.481247,
+        "speedup_total": 7.7776,
+        "ci95_total": [
+          7.4529,
+          8.0969
+        ],
+        "per_seed": [
+          {
+            "seed": 42,
+            "baseline_sim_median_s": 3.862771,
+            "candidate_sim_median_s": 0.47925,
+            "paired_sim_speedup": 8.06,
+            "paired_total_speedup": 7.9002
+          },
+          {
+            "seed": 43,
+            "baseline_sim_median_s": 3.905304,
+            "candidate_sim_median_s": 0.47809,
+            "paired_sim_speedup": 8.4579,
+            "paired_total_speedup": 8.2914
+          },
+          {
+            "seed": 44,
+            "baseline_sim_median_s": 3.971479,
+            "candidate_sim_median_s": 0.475896,
+            "paired_sim_speedup": 8.4056,
+            "paired_total_speedup": 8.2477
+          },
+          {
+            "seed": 45,
+            "baseline_sim_median_s": 3.497618,
+            "candidate_sim_median_s": 0.459862,
+            "paired_sim_speedup": 7.5798,
+            "paired_total_speedup": 7.4593
+          },
+          {
+            "seed": 46,
+            "baseline_sim_median_s": 3.582306,
+            "candidate_sim_median_s": 0.467077,
+            "paired_sim_speedup": 7.6972,
+            "paired_total_speedup": 7.55
+          },
+          {
+            "seed": 47,
+            "baseline_sim_median_s": 3.417474,
+            "candidate_sim_median_s": 0.463539,
+            "paired_sim_speedup": 7.3726,
+            "paired_total_speedup": 7.2539
+          }
+        ],
+        "summary_markdown": "### Seed-Stratified Paired Benchmark: `pams` (`pams-55e7e4ef`)\n- **Protocol**: 6 seeds × 3 paired repeats (alternating order, trace-free timing, CI method: `hierarchical_bootstrap_95`)\n- **Verdict**: `SIGNIFICANT_SPEEDUP` (`should_accept=True`)\n- **Simulation Phase Speedup**: **7.92x** (95% CI: `[7.586, 8.249]`; median `3.6925s` → `0.4709s`)\n- **Full Process Speedup**: **7.78x** (95% CI: `[7.453, 8.097]`; median `3.7015s` → `0.4812s`)\n\n| Seed | Baseline Sim (s) | Candidate Sim (s) | Paired Sim Speedup |\n| ---: | ---: | ---: | ---: |\n| 42 | 3.8628 | 0.4793 | 8.060x |\n| 43 | 3.9053 | 0.4781 | 8.458x |\n| 44 | 3.9715 | 0.4759 | 8.406x |\n| 45 | 3.4976 | 0.4599 | 7.580x |\n| 46 | 3.5823 | 0.4671 | 7.697x |\n| 47 | 3.4175 | 0.4635 | 7.373x |"
+      }
+    },
+    {
+      "label": "pams_strong_neon",
+      "target": "pams",
+      "patch_source": "perfagent_runs/formal_rerun_20261213/artifacts/pams-664cfcd2.patch",
+      "patch_archive_path": "perfagent_runs/formal_artifacts/pams_strong_neon.patch",
+      "patch_sha256": "768c705d0ca740e5",
+      "modified_files": [
+        "benchmarks/pams_abm/adapter.py"
+      ],
+      "private_api_warnings": [
+        "benchmarks/pams_abm/adapter.py: accesses non-public attribute `heapq._siftdown`",
+        "benchmarks/pams_abm/adapter.py: accesses non-public attribute `heapq._siftup`"
+      ],
+      "source_meta": {
+        "origin": "Dify Cloud Agent Method-2 live blind run (zero-leak RAG)"
+      },
+      "verify_seeds": [
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        101,
+        202
+      ],
+      "verify_passed_count": 8,
+      "verify_total_count": 8,
+      "verify_all_8_passed": true,
+      "verify_details": [
+        {
+          "seed": 42,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 612,
+            "total_expirations": 7246,
+            "root_rng_sha256_prefix": "43f9bccd9ecda6df"
+          }
+        },
+        {
+          "seed": 43,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 678,
+            "total_expirations": 7154,
+            "root_rng_sha256_prefix": "1ee19c1143f47636"
+          }
+        },
+        {
+          "seed": 44,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 717,
+            "total_expirations": 7173,
+            "root_rng_sha256_prefix": "ebbd4d715a203492"
+          }
+        },
+        {
+          "seed": 45,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 573,
+            "total_expirations": 7345,
+            "root_rng_sha256_prefix": "e09e97fa1b4a35f2"
+          }
+        },
+        {
+          "seed": 46,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 586,
+            "total_expirations": 7264,
+            "root_rng_sha256_prefix": "48f9e9dbdbb69d30"
+          }
+        },
+        {
+          "seed": 47,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 546,
+            "total_expirations": 7375,
+            "root_rng_sha256_prefix": "fa70016eba5af17b"
+          }
+        },
+        {
+          "seed": 101,
+          "split": "holdout",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 656,
+            "total_expirations": 7213,
+            "root_rng_sha256_prefix": "9ef6f241e271c2fb"
+          }
+        },
+        {
+          "seed": 202,
+          "split": "holdout",
+          "passed": true,
+          "checked_steps": 72,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "total_executions": 874,
+            "total_expirations": 6824,
+            "root_rng_sha256_prefix": "1a124970f7465c93"
+          }
+        }
+      ],
+      "baseline_sim_median_s": 4.027192,
+      "candidate_sim_median_s": 0.480724,
+      "speedup_sim": 8.567,
+      "ci95_sim": [
+        8.1393,
+        9.0439
+      ],
+      "speedup_total": 8.4012,
+      "ci95_total": [
+        7.9863,
+        8.865
+      ],
+      "ci_method": "hierarchical_bootstrap_95",
+      "verdict": "SIGNIFICANT_SPEEDUP",
+      "editable_subtree_share_pct": 97.53,
+      "editable_amdahl_inf_ceiling": 40.5084,
+      "benchmark_raw": {
+        "ok": true,
+        "target": "pams",
+        "candidate_id": "pams-c0770808",
+        "seeds": [
+          42,
+          43,
+          44,
+          45,
+          46,
+          47
+        ],
+        "repeats": 3,
+        "ci_method": "hierarchical_bootstrap_95",
+        "statistical_warning": null,
+        "verdict": "SIGNIFICANT_SPEEDUP",
+        "should_accept": true,
+        "baseline_sim_median_s": 4.027192,
+        "candidate_sim_median_s": 0.480724,
+        "speedup_sim": 8.567,
+        "ci95_sim": [
+          8.1393,
+          9.0439
+        ],
+        "baseline_total_median_s": 4.041531,
+        "candidate_total_median_s": 0.491461,
+        "speedup_total": 8.4012,
+        "ci95_total": [
+          7.9863,
+          8.865
+        ],
+        "per_seed": [
+          {
+            "seed": 42,
+            "baseline_sim_median_s": 4.395444,
+            "candidate_sim_median_s": 0.470333,
+            "paired_sim_speedup": 9.3787,
+            "paired_total_speedup": 9.1985
+          },
+          {
+            "seed": 43,
+            "baseline_sim_median_s": 4.360554,
+            "candidate_sim_median_s": 0.484046,
+            "paired_sim_speedup": 8.9741,
+            "paired_total_speedup": 8.8129
+          },
+          {
+            "seed": 44,
+            "baseline_sim_median_s": 4.615015,
+            "candidate_sim_median_s": 0.488082,
+            "paired_sim_speedup": 9.6587,
+            "paired_total_speedup": 9.4341
+          },
+          {
+            "seed": 45,
+            "baseline_sim_median_s": 3.924041,
+            "candidate_sim_median_s": 0.493711,
+            "paired_sim_speedup": 8.0148,
+            "paired_total_speedup": 7.8823
+          },
+          {
+            "seed": 46,
+            "baseline_sim_median_s": 3.943864,
+            "candidate_sim_median_s": 0.462978,
+            "paired_sim_speedup": 8.5396,
+            "paired_total_speedup": 8.3718
+          },
+          {
+            "seed": 47,
+            "baseline_sim_median_s": 3.6602,
+            "candidate_sim_median_s": 0.465609,
+            "paired_sim_speedup": 7.8611,
+            "paired_total_speedup": 7.7093
+          }
+        ],
+        "summary_markdown": "### Seed-Stratified Paired Benchmark: `pams` (`pams-c0770808`)\n- **Protocol**: 6 seeds × 3 paired repeats (alternating order, trace-free timing, CI method: `hierarchical_bootstrap_95`)\n- **Verdict**: `SIGNIFICANT_SPEEDUP` (`should_accept=True`)\n- **Simulation Phase Speedup**: **8.57x** (95% CI: `[8.139, 9.044]`; median `4.0272s` → `0.4807s`)\n- **Full Process Speedup**: **8.40x** (95% CI: `[7.986, 8.865]`; median `4.0415s` → `0.4915s`)\n\n| Seed | Baseline Sim (s) | Candidate Sim (s) | Paired Sim Speedup |\n| ---: | ---: | ---: | ---: |\n| 42 | 4.3954 | 0.4703 | 9.379x |\n| 43 | 4.3606 | 0.4840 | 8.974x |\n| 44 | 4.6150 | 0.4881 | 9.659x |\n| 45 | 3.9240 | 0.4937 | 8.015x |\n| 46 | 3.9439 | 0.4630 | 8.540x |\n| 47 | 3.6602 | 0.4656 | 7.861x |"
+      }
+    },
+    {
+      "label": "mesa_strong_neon_v1",
+      "target": "mesa",
+      "patch_source": "perfagent_runs/formal_rerun_20261213/artifacts/mesa-520f4e45.patch",
+      "patch_archive_path": "perfagent_runs/formal_artifacts/mesa_strong_neon_v1.patch",
+      "patch_sha256": "3d47b83a49630eb9",
+      "modified_files": [
+        "benchmarks/mesa_abm/model.py"
+      ],
+      "private_api_warnings": [],
+      "source_meta": {
+        "origin": "Dify Cloud Agent Method-2 live blind run (zero-leak RAG)"
+      },
+      "verify_seeds": [
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        101,
+        202
+      ],
+      "verify_passed_count": 8,
+      "verify_total_count": 8,
+      "verify_all_8_passed": true,
+      "verify_details": [
+        {
+          "seed": 42,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 350,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "remaining_traders": 58,
+            "cumulative_trades": 6495,
+            "final_rng_prefix": "14c47258e514b3df"
+          }
+        },
+        {
+          "seed": 43,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 350,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "remaining_traders": 67,
+            "cumulative_trades": 6758,
+            "final_rng_prefix": "40e8e57d1bade338"
+          }
+        },
+        {
+          "seed": 44,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 350,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "remaining_traders": 65,
+            "cumulative_trades": 7480,
+            "final_rng_prefix": "372a785220bf2125"
+          }
+        },
+        {
+          "seed": 45,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 350,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "remaining_traders": 73,
+            "cumulative_trades": 7808,
+            "final_rng_prefix": "20df508c6581cdeb"
+          }
+        },
+        {
+          "seed": 46,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 350,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "remaining_traders": 57,
+            "cumulative_trades": 7372,
+            "final_rng_prefix": "cefcd8214607c90b"
+          }
+        },
+        {
+          "seed": 47,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 350,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "remaining_traders": 65,
+            "cumulative_trades": 7223,
+            "final_rng_prefix": "a20322a71a2a01e4"
+          }
+        },
+        {
+          "seed": 101,
+          "split": "holdout",
+          "passed": true,
+          "checked_steps": 350,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "remaining_traders": 73,
+            "cumulative_trades": 7687,
+            "final_rng_prefix": "511fc673cb1cd4c2"
+          }
+        },
+        {
+          "seed": 202,
+          "split": "holdout",
+          "passed": true,
+          "checked_steps": 350,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "remaining_traders": 50,
+            "cumulative_trades": 5961,
+            "final_rng_prefix": "5cf5bdfc01e21b58"
+          }
+        }
+      ],
+      "baseline_sim_median_s": 1.05169,
+      "candidate_sim_median_s": 0.446937,
+      "speedup_sim": 2.346,
+      "ci95_sim": [
+        2.3093,
+        2.3855
+      ],
+      "speedup_total": 2.2744,
+      "ci95_total": [
+        2.2383,
+        2.3088
+      ],
+      "ci_method": "hierarchical_bootstrap_95",
+      "verdict": "SIGNIFICANT_SPEEDUP",
+      "editable_subtree_share_pct": 99.68,
+      "editable_amdahl_inf_ceiling": 308.396,
+      "benchmark_raw": {
+        "ok": true,
+        "target": "mesa",
+        "candidate_id": "mesa-32cdef9f",
+        "seeds": [
+          42,
+          43,
+          44,
+          45,
+          46,
+          47
+        ],
+        "repeats": 3,
+        "ci_method": "hierarchical_bootstrap_95",
+        "statistical_warning": null,
+        "verdict": "SIGNIFICANT_SPEEDUP",
+        "should_accept": true,
+        "baseline_sim_median_s": 1.05169,
+        "candidate_sim_median_s": 0.446937,
+        "speedup_sim": 2.346,
+        "ci95_sim": [
+          2.3093,
+          2.3855
+        ],
+        "baseline_total_median_s": 1.072643,
+        "candidate_total_median_s": 0.471189,
+        "speedup_total": 2.2744,
+        "ci95_total": [
+          2.2383,
+          2.3088
+        ],
+        "per_seed": [
+          {
+            "seed": 42,
+            "baseline_sim_median_s": 0.96588,
+            "candidate_sim_median_s": 0.410724,
+            "paired_sim_speedup": 2.3402,
+            "paired_total_speedup": 2.2704
+          },
+          {
+            "seed": 43,
+            "baseline_sim_median_s": 1.06982,
+            "candidate_sim_median_s": 0.449747,
+            "paired_sim_speedup": 2.3623,
+            "paired_total_speedup": 2.2797
+          },
+          {
+            "seed": 44,
+            "baseline_sim_median_s": 1.064697,
+            "candidate_sim_median_s": 0.46028,
+            "paired_sim_speedup": 2.3144,
+            "paired_total_speedup": 2.2476
+          },
+          {
+            "seed": 45,
+            "baseline_sim_median_s": 1.184771,
+            "candidate_sim_median_s": 0.495596,
+            "paired_sim_speedup": 2.3537,
+            "paired_total_speedup": 2.2915
+          },
+          {
+            "seed": 46,
+            "baseline_sim_median_s": 1.015348,
+            "candidate_sim_median_s": 0.417544,
+            "paired_sim_speedup": 2.4213,
+            "paired_total_speedup": 2.3388
+          },
+          {
+            "seed": 47,
+            "baseline_sim_median_s": 0.99195,
+            "candidate_sim_median_s": 0.428441,
+            "paired_sim_speedup": 2.3153,
+            "paired_total_speedup": 2.2475
+          }
+        ],
+        "summary_markdown": "### Seed-Stratified Paired Benchmark: `mesa` (`mesa-32cdef9f`)\n- **Protocol**: 6 seeds × 3 paired repeats (alternating order, trace-free timing, CI method: `hierarchical_bootstrap_95`)\n- **Verdict**: `SIGNIFICANT_SPEEDUP` (`should_accept=True`)\n- **Simulation Phase Speedup**: **2.35x** (95% CI: `[2.309, 2.385]`; median `1.0517s` → `0.4469s`)\n- **Full Process Speedup**: **2.27x** (95% CI: `[2.238, 2.309]`; median `1.0726s` → `0.4712s`)\n\n| Seed | Baseline Sim (s) | Candidate Sim (s) | Paired Sim Speedup |\n| ---: | ---: | ---: | ---: |\n| 42 | 0.9659 | 0.4107 | 2.340x |\n| 43 | 1.0698 | 0.4497 | 2.362x |\n| 44 | 1.0647 | 0.4603 | 2.314x |\n| 45 | 1.1848 | 0.4956 | 2.354x |\n| 46 | 1.0153 | 0.4175 | 2.421x |\n| 47 | 0.9919 | 0.4284 | 2.315x |"
+      }
+    },
+    {
+      "label": "mesa_strong_neon_v2_public",
+      "target": "mesa",
+      "patch_source": "perfagent_runs/formal_rerun_20261213/artifacts/mesa-38b00134.patch",
+      "patch_archive_path": "perfagent_runs/formal_artifacts/mesa_strong_neon_v2_public.patch",
+      "patch_sha256": "5b5c960278038a8d",
+      "modified_files": [
+        "benchmarks/mesa_abm/model.py"
+      ],
+      "private_api_warnings": [
+        "benchmarks/mesa_abm/model.py: accesses non-public attribute `agent._cell_idx`",
+        "benchmarks/mesa_abm/model.py: accesses non-public attribute `agent._exp_spice`",
+        "benchmarks/mesa_abm/model.py: accesses non-public attribute `agent._exp_sugar`"
+      ],
+      "source_meta": {
+        "origin": "Dify Cloud Agent Method-2 live blind run (zero-leak RAG)"
+      },
+      "verify_seeds": [
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        101,
+        202
+      ],
+      "verify_passed_count": 8,
+      "verify_total_count": 8,
+      "verify_all_8_passed": true,
+      "verify_details": [
+        {
+          "seed": 42,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 350,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "remaining_traders": 58,
+            "cumulative_trades": 6495,
+            "final_rng_prefix": "14c47258e514b3df"
+          }
+        },
+        {
+          "seed": 43,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 350,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "remaining_traders": 67,
+            "cumulative_trades": 6758,
+            "final_rng_prefix": "40e8e57d1bade338"
+          }
+        },
+        {
+          "seed": 44,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 350,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "remaining_traders": 65,
+            "cumulative_trades": 7480,
+            "final_rng_prefix": "372a785220bf2125"
+          }
+        },
+        {
+          "seed": 45,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 350,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "remaining_traders": 73,
+            "cumulative_trades": 7808,
+            "final_rng_prefix": "20df508c6581cdeb"
+          }
+        },
+        {
+          "seed": 46,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 350,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "remaining_traders": 57,
+            "cumulative_trades": 7372,
+            "final_rng_prefix": "cefcd8214607c90b"
+          }
+        },
+        {
+          "seed": 47,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 350,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "remaining_traders": 65,
+            "cumulative_trades": 7223,
+            "final_rng_prefix": "a20322a71a2a01e4"
+          }
+        },
+        {
+          "seed": 101,
+          "split": "holdout",
+          "passed": true,
+          "checked_steps": 350,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "remaining_traders": 73,
+            "cumulative_trades": 7687,
+            "final_rng_prefix": "511fc673cb1cd4c2"
+          }
+        },
+        {
+          "seed": 202,
+          "split": "holdout",
+          "passed": true,
+          "checked_steps": 350,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "remaining_traders": 50,
+            "cumulative_trades": 5961,
+            "final_rng_prefix": "5cf5bdfc01e21b58"
+          }
+        }
+      ],
+      "baseline_sim_median_s": 1.023531,
+      "candidate_sim_median_s": 0.411613,
+      "speedup_sim": 2.4786,
+      "ci95_sim": [
+        2.4278,
+        2.526
+      ],
+      "speedup_total": 2.4005,
+      "ci95_total": [
+        2.3532,
+        2.4452
+      ],
+      "ci_method": "hierarchical_bootstrap_95",
+      "verdict": "SIGNIFICANT_SPEEDUP",
+      "editable_subtree_share_pct": 99.68,
+      "editable_amdahl_inf_ceiling": 308.396,
+      "benchmark_raw": {
+        "ok": true,
+        "target": "mesa",
+        "candidate_id": "mesa-b3d2c080",
+        "seeds": [
+          42,
+          43,
+          44,
+          45,
+          46,
+          47
+        ],
+        "repeats": 3,
+        "ci_method": "hierarchical_bootstrap_95",
+        "statistical_warning": null,
+        "verdict": "SIGNIFICANT_SPEEDUP",
+        "should_accept": true,
+        "baseline_sim_median_s": 1.023531,
+        "candidate_sim_median_s": 0.411613,
+        "speedup_sim": 2.4786,
+        "ci95_sim": [
+          2.4278,
+          2.526
+        ],
+        "baseline_total_median_s": 1.044362,
+        "candidate_total_median_s": 0.433631,
+        "speedup_total": 2.4005,
+        "ci95_total": [
+          2.3532,
+          2.4452
+        ],
+        "per_seed": [
+          {
+            "seed": 42,
+            "baseline_sim_median_s": 0.955722,
+            "candidate_sim_median_s": 0.390149,
+            "paired_sim_speedup": 2.4496,
+            "paired_total_speedup": 2.3771
+          },
+          {
+            "seed": 43,
+            "baseline_sim_median_s": 1.04801,
+            "candidate_sim_median_s": 0.416195,
+            "paired_sim_speedup": 2.5073,
+            "paired_total_speedup": 2.4313
+          },
+          {
+            "seed": 44,
+            "baseline_sim_median_s": 1.063718,
+            "candidate_sim_median_s": 0.41448,
+            "paired_sim_speedup": 2.5746,
+            "paired_total_speedup": 2.4894
+          },
+          {
+            "seed": 45,
+            "baseline_sim_median_s": 1.161102,
+            "candidate_sim_median_s": 0.466719,
+            "paired_sim_speedup": 2.4558,
+            "paired_total_speedup": 2.3755
+          },
+          {
+            "seed": 46,
+            "baseline_sim_median_s": 1.005658,
+            "candidate_sim_median_s": 0.406242,
+            "paired_sim_speedup": 2.4755,
+            "paired_total_speedup": 2.3975
+          },
+          {
+            "seed": 47,
+            "baseline_sim_median_s": 0.985166,
+            "candidate_sim_median_s": 0.410253,
+            "paired_sim_speedup": 2.4274,
+            "paired_total_speedup": 2.3503
+          }
+        ],
+        "summary_markdown": "### Seed-Stratified Paired Benchmark: `mesa` (`mesa-b3d2c080`)\n- **Protocol**: 6 seeds × 3 paired repeats (alternating order, trace-free timing, CI method: `hierarchical_bootstrap_95`)\n- **Verdict**: `SIGNIFICANT_SPEEDUP` (`should_accept=True`)\n- **Simulation Phase Speedup**: **2.48x** (95% CI: `[2.428, 2.526]`; median `1.0235s` → `0.4116s`)\n- **Full Process Speedup**: **2.40x** (95% CI: `[2.353, 2.445]`; median `1.0444s` → `0.4336s`)\n\n| Seed | Baseline Sim (s) | Candidate Sim (s) | Paired Sim Speedup |\n| ---: | ---: | ---: | ---: |\n| 42 | 0.9557 | 0.3901 | 2.450x |\n| 43 | 1.0480 | 0.4162 | 2.507x |\n| 44 | 1.0637 | 0.4145 | 2.575x |\n| 45 | 1.1611 | 0.4667 | 2.456x |\n| 46 | 1.0057 | 0.4062 | 2.475x |\n| 47 | 0.9852 | 0.4103 | 2.427x |"
+      }
+    },
+    {
+      "label": "wolf_sheep_strong_neon",
+      "target": "wolf_sheep",
+      "patch_source": "perfagent_runs/formal_rerun_20261213/artifacts/wolf_sheep-23475bd9.patch",
+      "patch_archive_path": "perfagent_runs/formal_artifacts/wolf_sheep_strong_neon.patch",
+      "patch_sha256": "27b4d5d7912f6bdc",
+      "modified_files": [
+        "benchmarks/onboarded_wolf_sheep/agents.py",
+        "benchmarks/onboarded_wolf_sheep/model.py"
+      ],
+      "private_api_warnings": [
+        "benchmarks/onboarded_wolf_sheep/agents.py: accesses non-public attribute `Animal._cell_fget`",
+        "benchmarks/onboarded_wolf_sheep/agents.py: accesses non-public attribute `Animal._cell_fset`",
+        "benchmarks/onboarded_wolf_sheep/model.py: accesses non-public attribute `Sheep._cell_fset`",
+        "benchmarks/onboarded_wolf_sheep/model.py: accesses non-public attribute `m._grown_grass_count`",
+        "benchmarks/onboarded_wolf_sheep/model.py: accesses non-public attribute `s._cell_idx`",
+        "benchmarks/onboarded_wolf_sheep/model.py: accesses non-public attribute `w._cell_idx`"
+      ],
+      "source_meta": {
+        "origin": "Dify Cloud Agent Method-2 live blind run (zero-leak RAG)"
+      },
+      "verify_seeds": [
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        101,
+        202
+      ],
+      "verify_passed_count": 8,
+      "verify_total_count": 8,
+      "verify_all_8_passed": true,
+      "verify_details": [
+        {
+          "seed": 42,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 120,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "final_agent_count": 7160,
+            "captured_agent_fields": 15080,
+            "grid_layers_checked": 1,
+            "datacollector_reporters": [
+              "Grass",
+              "Sheep",
+              "Wolves"
+            ],
+            "final_rng_prefix": "e813bdff93aebf9d"
+          }
+        },
+        {
+          "seed": 43,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 120,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "final_agent_count": 7148,
+            "captured_agent_fields": 15044,
+            "grid_layers_checked": 1,
+            "datacollector_reporters": [
+              "Grass",
+              "Sheep",
+              "Wolves"
+            ],
+            "final_rng_prefix": "d7c80746eac98a84"
+          }
+        },
+        {
+          "seed": 44,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 120,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "final_agent_count": 7210,
+            "captured_agent_fields": 15230,
+            "grid_layers_checked": 1,
+            "datacollector_reporters": [
+              "Grass",
+              "Sheep",
+              "Wolves"
+            ],
+            "final_rng_prefix": "8ba3e329acee1d34"
+          }
+        },
+        {
+          "seed": 45,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 120,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "final_agent_count": 7183,
+            "captured_agent_fields": 15149,
+            "grid_layers_checked": 1,
+            "datacollector_reporters": [
+              "Grass",
+              "Sheep",
+              "Wolves"
+            ],
+            "final_rng_prefix": "e682ef45b2e4da29"
+          }
+        },
+        {
+          "seed": 46,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 120,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "final_agent_count": 7132,
+            "captured_agent_fields": 14996,
+            "grid_layers_checked": 1,
+            "datacollector_reporters": [
+              "Grass",
+              "Sheep",
+              "Wolves"
+            ],
+            "final_rng_prefix": "e5fb95d30e9c61b9"
+          }
+        },
+        {
+          "seed": 47,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 120,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "final_agent_count": 7104,
+            "captured_agent_fields": 14912,
+            "grid_layers_checked": 1,
+            "datacollector_reporters": [
+              "Grass",
+              "Sheep",
+              "Wolves"
+            ],
+            "final_rng_prefix": "07438b92c73a1b0a"
+          }
+        },
+        {
+          "seed": 101,
+          "split": "holdout",
+          "passed": true,
+          "checked_steps": 120,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "final_agent_count": 7193,
+            "captured_agent_fields": 15179,
+            "grid_layers_checked": 1,
+            "datacollector_reporters": [
+              "Grass",
+              "Sheep",
+              "Wolves"
+            ],
+            "final_rng_prefix": "8da738646087c28d"
+          }
+        },
+        {
+          "seed": 202,
+          "split": "holdout",
+          "passed": true,
+          "checked_steps": 120,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "final_agent_count": 7155,
+            "captured_agent_fields": 15065,
+            "grid_layers_checked": 1,
+            "datacollector_reporters": [
+              "Grass",
+              "Sheep",
+              "Wolves"
+            ],
+            "final_rng_prefix": "304dbd57ceb4b4de"
+          }
+        }
+      ],
+      "baseline_sim_median_s": 0.900342,
+      "candidate_sim_median_s": 0.516684,
+      "speedup_sim": 1.7334,
+      "ci95_sim": [
+        1.6881,
+        1.7723
+      ],
+      "speedup_total": 1.568,
+      "ci95_total": [
+        1.5307,
+        1.5985
+      ],
+      "ci_method": "hierarchical_bootstrap_95",
+      "verdict": "SIGNIFICANT_SPEEDUP",
+      "editable_subtree_share_pct": 94.88,
+      "editable_amdahl_inf_ceiling": 19.5237,
+      "benchmark_raw": {
+        "ok": true,
+        "target": "wolf_sheep",
+        "candidate_id": "wolf_sheep-24114565",
+        "seeds": [
+          42,
+          43,
+          44,
+          45,
+          46,
+          47
+        ],
+        "repeats": 3,
+        "ci_method": "hierarchical_bootstrap_95",
+        "statistical_warning": null,
+        "verdict": "SIGNIFICANT_SPEEDUP",
+        "should_accept": true,
+        "baseline_sim_median_s": 0.900342,
+        "candidate_sim_median_s": 0.516684,
+        "speedup_sim": 1.7334,
+        "ci95_sim": [
+          1.6881,
+          1.7723
+        ],
+        "baseline_total_median_s": 0.958093,
+        "candidate_total_median_s": 0.608139,
+        "speedup_total": 1.568,
+        "ci95_total": [
+          1.5307,
+          1.5985
+        ],
+        "per_seed": [
+          {
+            "seed": 42,
+            "baseline_sim_median_s": 0.908208,
+            "candidate_sim_median_s": 0.534766,
+            "paired_sim_speedup": 1.6983,
+            "paired_total_speedup": 1.5396
+          },
+          {
+            "seed": 43,
+            "baseline_sim_median_s": 0.883631,
+            "candidate_sim_median_s": 0.497773,
+            "paired_sim_speedup": 1.7931,
+            "paired_total_speedup": 1.6124
+          },
+          {
+            "seed": 44,
+            "baseline_sim_median_s": 0.936843,
+            "candidate_sim_median_s": 0.544058,
+            "paired_sim_speedup": 1.7272,
+            "paired_total_speedup": 1.5799
+          },
+          {
+            "seed": 45,
+            "baseline_sim_median_s": 0.899963,
+            "candidate_sim_median_s": 0.530589,
+            "paired_sim_speedup": 1.6962,
+            "paired_total_speedup": 1.5395
+          },
+          {
+            "seed": 46,
+            "baseline_sim_median_s": 0.900721,
+            "candidate_sim_median_s": 0.512997,
+            "paired_sim_speedup": 1.7558,
+            "paired_total_speedup": 1.5811
+          },
+          {
+            "seed": 47,
+            "baseline_sim_median_s": 0.898959,
+            "candidate_sim_median_s": 0.497332,
+            "paired_sim_speedup": 1.7946,
+            "paired_total_speedup": 1.6169
+          }
+        ],
+        "summary_markdown": "### Seed-Stratified Paired Benchmark: `wolf_sheep` (`wolf_sheep-24114565`)\n- **Protocol**: 6 seeds × 3 paired repeats (alternating order, trace-free timing, CI method: `hierarchical_bootstrap_95`)\n- **Verdict**: `SIGNIFICANT_SPEEDUP` (`should_accept=True`)\n- **Simulation Phase Speedup**: **1.73x** (95% CI: `[1.688, 1.772]`; median `0.9003s` → `0.5167s`)\n- **Full Process Speedup**: **1.57x** (95% CI: `[1.531, 1.599]`; median `0.9581s` → `0.6081s`)\n\n| Seed | Baseline Sim (s) | Candidate Sim (s) | Paired Sim Speedup |\n| ---: | ---: | ---: | ---: |\n| 42 | 0.9082 | 0.5348 | 1.698x |\n| 43 | 0.8836 | 0.4978 | 1.793x |\n| 44 | 0.9368 | 0.5441 | 1.727x |\n| 45 | 0.9000 | 0.5306 | 1.696x |\n| 46 | 0.9007 | 0.5130 | 1.756x |\n| 47 | 0.8990 | 0.4973 | 1.795x |"
+      }
+    },
+    {
+      "label": "schelling_strong_neon",
+      "target": "schelling",
+      "patch_source": "perfagent_runs/formal_rerun_20261213/artifacts/schelling-c00b99bf.patch",
+      "patch_archive_path": "perfagent_runs/formal_artifacts/schelling_strong_neon.patch",
+      "patch_sha256": "f740e66a1a9ca5f8",
+      "modified_files": [
+        "benchmarks/onboarded_schelling/agents.py",
+        "benchmarks/onboarded_schelling/model.py"
+      ],
+      "private_api_warnings": [],
+      "source_meta": {
+        "origin": "Dify Cloud Agent Method-2 live blind run (zero-leak RAG)"
+      },
+      "verify_seeds": [
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        101,
+        202
+      ],
+      "verify_passed_count": 8,
+      "verify_total_count": 8,
+      "verify_all_8_passed": true,
+      "verify_details": [
+        {
+          "seed": 42,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 60,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "final_agent_count": 8502,
+            "captured_agent_fields": 34008,
+            "grid_layers_checked": 1,
+            "datacollector_reporters": [
+              "happy",
+              "minority_pct",
+              "pct_happy",
+              "population",
+              "__agent_records_count__",
+              "__agent_records_sha256__"
+            ],
+            "final_rng_prefix": "2f5d79cfd8561ce0"
+          }
+        },
+        {
+          "seed": 43,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 60,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "final_agent_count": 8495,
+            "captured_agent_fields": 33980,
+            "grid_layers_checked": 1,
+            "datacollector_reporters": [
+              "happy",
+              "minority_pct",
+              "pct_happy",
+              "population",
+              "__agent_records_count__",
+              "__agent_records_sha256__"
+            ],
+            "final_rng_prefix": "573a86d8618cb490"
+          }
+        },
+        {
+          "seed": 44,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 60,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "final_agent_count": 8518,
+            "captured_agent_fields": 34072,
+            "grid_layers_checked": 1,
+            "datacollector_reporters": [
+              "happy",
+              "minority_pct",
+              "pct_happy",
+              "population",
+              "__agent_records_count__",
+              "__agent_records_sha256__"
+            ],
+            "final_rng_prefix": "eeb892a648a2d746"
+          }
+        },
+        {
+          "seed": 45,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 60,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "final_agent_count": 8549,
+            "captured_agent_fields": 34196,
+            "grid_layers_checked": 1,
+            "datacollector_reporters": [
+              "happy",
+              "minority_pct",
+              "pct_happy",
+              "population",
+              "__agent_records_count__",
+              "__agent_records_sha256__"
+            ],
+            "final_rng_prefix": "844a1680cb6df3d2"
+          }
+        },
+        {
+          "seed": 46,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 60,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "final_agent_count": 8478,
+            "captured_agent_fields": 33912,
+            "grid_layers_checked": 1,
+            "datacollector_reporters": [
+              "happy",
+              "minority_pct",
+              "pct_happy",
+              "population",
+              "__agent_records_count__",
+              "__agent_records_sha256__"
+            ],
+            "final_rng_prefix": "4f648bd24b0952dc"
+          }
+        },
+        {
+          "seed": 47,
+          "split": "eval",
+          "passed": true,
+          "checked_steps": 60,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "final_agent_count": 8441,
+            "captured_agent_fields": 33764,
+            "grid_layers_checked": 1,
+            "datacollector_reporters": [
+              "happy",
+              "minority_pct",
+              "pct_happy",
+              "population",
+              "__agent_records_count__",
+              "__agent_records_sha256__"
+            ],
+            "final_rng_prefix": "ea2194e8a9e618e8"
+          }
+        },
+        {
+          "seed": 101,
+          "split": "holdout",
+          "passed": true,
+          "checked_steps": 60,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "final_agent_count": 8513,
+            "captured_agent_fields": 34052,
+            "grid_layers_checked": 1,
+            "datacollector_reporters": [
+              "happy",
+              "minority_pct",
+              "pct_happy",
+              "population",
+              "__agent_records_count__",
+              "__agent_records_sha256__"
+            ],
+            "final_rng_prefix": "0d3cc46c1e9a12a0"
+          }
+        },
+        {
+          "seed": 202,
+          "split": "holdout",
+          "passed": true,
+          "checked_steps": 60,
+          "rng_matched": true,
+          "first_divergence_step": null,
+          "divergence_channel": null,
+          "divergence_detail": null,
+          "metrics": {
+            "final_agent_count": 8490,
+            "captured_agent_fields": 33960,
+            "grid_layers_checked": 1,
+            "datacollector_reporters": [
+              "happy",
+              "minority_pct",
+              "pct_happy",
+              "population",
+              "__agent_records_count__",
+              "__agent_records_sha256__"
+            ],
+            "final_rng_prefix": "6cb72d67318a442d"
+          }
+        }
+      ],
+      "baseline_sim_median_s": 1.115579,
+      "candidate_sim_median_s": 0.600832,
+      "speedup_sim": 1.8812,
+      "ci95_sim": [
+        1.8401,
+        1.9282
+      ],
+      "speedup_total": 1.7795,
+      "ci95_total": [
+        1.7441,
+        1.8193
+      ],
+      "ci_method": "hierarchical_bootstrap_95",
+      "verdict": "SIGNIFICANT_SPEEDUP",
+      "editable_subtree_share_pct": 99.92,
+      "editable_amdahl_inf_ceiling": 1239.9306,
+      "benchmark_raw": {
+        "ok": true,
+        "target": "schelling",
+        "candidate_id": "schelling-698bf991",
+        "seeds": [
+          42,
+          43,
+          44,
+          45,
+          46,
+          47
+        ],
+        "repeats": 3,
+        "ci_method": "hierarchical_bootstrap_95",
+        "statistical_warning": null,
+        "verdict": "SIGNIFICANT_SPEEDUP",
+        "should_accept": true,
+        "baseline_sim_median_s": 1.115579,
+        "candidate_sim_median_s": 0.600832,
+        "speedup_sim": 1.8812,
+        "ci95_sim": [
+          1.8401,
+          1.9282
+        ],
+        "baseline_total_median_s": 1.228159,
+        "candidate_total_median_s": 0.696259,
+        "speedup_total": 1.7795,
+        "ci95_total": [
+          1.7441,
+          1.8193
+        ],
+        "per_seed": [
+          {
+            "seed": 42,
+            "baseline_sim_median_s": 1.131469,
+            "candidate_sim_median_s": 0.613775,
+            "paired_sim_speedup": 1.8478,
+            "paired_total_speedup": 1.7517
+          },
+          {
+            "seed": 43,
+            "baseline_sim_median_s": 1.106362,
+            "candidate_sim_median_s": 0.589523,
+            "paired_sim_speedup": 1.8875,
+            "paired_total_speedup": 1.7875
+          },
+          {
+            "seed": 44,
+            "baseline_sim_median_s": 1.123165,
+            "candidate_sim_median_s": 0.602743,
+            "paired_sim_speedup": 1.8518,
+            "paired_total_speedup": 1.7594
+          },
+          {
+            "seed": 45,
+            "baseline_sim_median_s": 1.123816,
+            "candidate_sim_median_s": 0.603,
+            "paired_sim_speedup": 1.9029,
+            "paired_total_speedup": 1.8063
+          },
+          {
+            "seed": 46,
+            "baseline_sim_median_s": 1.086822,
+            "candidate_sim_median_s": 0.579145,
+            "paired_sim_speedup": 1.8541,
+            "paired_total_speedup": 1.7274
+          },
+          {
+            "seed": 47,
+            "baseline_sim_median_s": 1.104164,
+            "candidate_sim_median_s": 0.555958,
+            "paired_sim_speedup": 1.9861,
+            "paired_total_speedup": 1.8632
+          }
+        ],
+        "summary_markdown": "### Seed-Stratified Paired Benchmark: `schelling` (`schelling-698bf991`)\n- **Protocol**: 6 seeds × 3 paired repeats (alternating order, trace-free timing, CI method: `hierarchical_bootstrap_95`)\n- **Verdict**: `SIGNIFICANT_SPEEDUP` (`should_accept=True`)\n- **Simulation Phase Speedup**: **1.88x** (95% CI: `[1.840, 1.928]`; median `1.1156s` → `0.6008s`)\n- **Full Process Speedup**: **1.78x** (95% CI: `[1.744, 1.819]`; median `1.2282s` → `0.6963s`)\n\n| Seed | Baseline Sim (s) | Candidate Sim (s) | Paired Sim Speedup |\n| ---: | ---: | ---: | ---: |\n| 42 | 1.1315 | 0.6138 | 1.848x |\n| 43 | 1.1064 | 0.5895 | 1.887x |\n| 44 | 1.1232 | 0.6027 | 1.852x |\n| 45 | 1.1238 | 0.6030 | 1.903x |\n| 46 | 1.0868 | 0.5791 | 1.854x |\n| 47 | 1.1042 | 0.5560 | 1.986x |"
+      }
+    }
+  ],
+  "pams_cross_seed_sweep": {
+    "mode": "candidate",
+    "workers": 4,
+    "total_runs": 12,
+    "wall_time_s": 15.0836,
+    "serial_wall_time_s": 49.2871,
+    "cross_seed_speedup": 3.268,
+    "trajectories_matched": "12/12",
+    "all_matched": true
+  }
+}

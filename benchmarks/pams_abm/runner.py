@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import copy
 import cProfile
+import gc
 import json
+import os
 import random
 from pathlib import Path
 from time import perf_counter
@@ -13,6 +15,17 @@ from time import perf_counter
 from pams.runners import SequentialRunner
 
 from benchmarks.pams_abm.adapter import AdaptiveMarket
+
+
+def _write_ipc_result(payload: dict) -> None:
+    out_path = os.environ.get("PERFAGENT_RESULT_FILE")
+    if not out_path:
+        return
+    wrapped = dict(payload)
+    nonce = os.environ.get("PERFAGENT_RESULT_NONCE")
+    if nonce:
+        wrapped["_nonce"] = nonce
+    Path(out_path).write_text(json.dumps(wrapped), encoding="utf-8")
 
 
 def run_pams_timing(
@@ -31,6 +44,7 @@ def run_pams_timing(
     if not use_upstream:
         runner.class_register(AdaptiveMarket)
     runner._setup()
+    gc.collect()
 
     t_sim_start = perf_counter()
     if profile_out is not None:
@@ -66,6 +80,7 @@ def main() -> None:
     result = run_pams_timing(
         args.config, args.seed, use_upstream=args.upstream, profile_out=args.profile_out
     )
+    _write_ipc_result(result)
     print(json.dumps(result))
 
 

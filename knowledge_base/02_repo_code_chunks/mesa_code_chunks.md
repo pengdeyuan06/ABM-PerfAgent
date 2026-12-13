@@ -1,9 +1,17 @@
 # Mesa Spatial ABM Source Code Chunks (Layer 2 Code RAG)
 
-## File: `benchmarks/mesa_abm/model.py` (Agent & Spatial Environment (Editable Model))
-
-### Function `_default_sugar_map_path` (`benchmarks/mesa_abm/model.py:23-30`)
+## Symbol: `_default_sugar_map_path` (`benchmarks/mesa_abm/model.py:23-30`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Top-level function**
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
 def _default_sugar_map_path() -> Path:
     return (
         Path(mesa.__file__).resolve().parent
@@ -14,8 +22,18 @@ def _default_sugar_map_path() -> Path:
     )
 ```
 
-### Function `get_distance` (`benchmarks/mesa_abm/model.py:33-39`)
+## Symbol: `get_distance` (`benchmarks/mesa_abm/model.py:33-39`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Top-level function**
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
 def get_distance(cell_1, cell_2):
     """Calculate the Euclidean distance between two cell positions."""
     x1, y1 = cell_1.coordinate
@@ -25,30 +43,68 @@ def get_distance(cell_1, cell_2):
     return math.sqrt(dx**2 + dy**2)
 ```
 
-### Function `flatten` (`benchmarks/mesa_abm/model.py:42-43`)
+## Symbol: `flatten` (`benchmarks/mesa_abm/model.py:42-43`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Top-level function**
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
 def flatten(list_of_lists):
     return [item for sublist in list_of_lists for item in sublist]
 ```
 
-### Function `geometric_mean` (`benchmarks/mesa_abm/model.py:46-47`)
+## Symbol: `geometric_mean` (`benchmarks/mesa_abm/model.py:46-47`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Top-level function**
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
 def geometric_mean(list_of_prices):
     return np.exp(np.log(list_of_prices).mean())
 ```
 
-### Function `get_trade` (`benchmarks/mesa_abm/model.py:50-53`)
+## Symbol: `get_trade` (`benchmarks/mesa_abm/model.py:50-53`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Top-level function**
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
 def get_trade(agent):
     if isinstance(agent, Trader):
         return agent.trade_partners
     return None
 ```
 
-### Class `Trader` (`benchmarks/mesa_abm/model.py:56-219`)
-
-#### Method `Trader.__init__` (`benchmarks/mesa_abm/model.py:59-77`)
+## Symbol: `Trader.__init__` (`benchmarks/mesa_abm/model.py:59-77`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Class**: `Trader(CellAgent)`
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
     def __init__(
         self,
         model,
@@ -70,16 +126,36 @@ def get_trade(agent):
         self.trade_partners = []
 ```
 
-#### Method `Trader.get_trader` (`benchmarks/mesa_abm/model.py:79-82`)
+## Symbol: `Trader.get_trader` (`benchmarks/mesa_abm/model.py:79-82`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Class**: `Trader(CellAgent)`
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
     def get_trader(self, cell):
         for agent in cell.agents:
             if isinstance(agent, Trader):
                 return agent
 ```
 
-#### Method `Trader.calculate_welfare` (`benchmarks/mesa_abm/model.py:84-88`)
+## Symbol: `Trader.calculate_welfare` (`benchmarks/mesa_abm/model.py:84-88`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Class**: `Trader(CellAgent)`
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
     def calculate_welfare(self, sugar, spice):
         m_total = self.metabolism_sugar + self.metabolism_spice
         return sugar ** (self.metabolism_sugar / m_total) * spice ** (
@@ -87,20 +163,50 @@ def get_trade(agent):
         )
 ```
 
-#### Method `Trader.is_starved` (`benchmarks/mesa_abm/model.py:90-91`)
+## Symbol: `Trader.is_starved` (`benchmarks/mesa_abm/model.py:90-91`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Class**: `Trader(CellAgent)`
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
     def is_starved(self):
         return (self.sugar <= 0) or (self.spice <= 0)
 ```
 
-#### Method `Trader.calculate_MRS` (`benchmarks/mesa_abm/model.py:93-94`)
+## Symbol: `Trader.calculate_MRS` (`benchmarks/mesa_abm/model.py:93-94`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Class**: `Trader(CellAgent)`
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
     def calculate_MRS(self, sugar, spice):
         return (spice / self.metabolism_spice) / (sugar / self.metabolism_sugar)
 ```
 
-#### Method `Trader.calculate_sell_spice_amount` (`benchmarks/mesa_abm/model.py:96-103`)
+## Symbol: `Trader.calculate_sell_spice_amount` (`benchmarks/mesa_abm/model.py:96-103`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Class**: `Trader(CellAgent)`
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
     def calculate_sell_spice_amount(self, price):
         if price >= 1:
             sugar = 1
@@ -111,8 +217,18 @@ def get_trade(agent):
         return sugar, spice
 ```
 
-#### Method `Trader.sell_spice` (`benchmarks/mesa_abm/model.py:105-109`)
+## Symbol: `Trader.sell_spice` (`benchmarks/mesa_abm/model.py:105-109`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Class**: `Trader(CellAgent)`
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
     def sell_spice(self, other, sugar, spice):
         self.sugar += sugar
         other.sugar -= sugar
@@ -120,8 +236,18 @@ def get_trade(agent):
         other.spice += spice
 ```
 
-#### Method `Trader.maybe_sell_spice` (`benchmarks/mesa_abm/model.py:111-139`)
+## Symbol: `Trader.maybe_sell_spice` (`benchmarks/mesa_abm/model.py:111-139`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Class**: `Trader(CellAgent)`
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
     def maybe_sell_spice(self, other, price, welfare_self, welfare_other):
         sugar_exchanged, spice_exchanged = self.calculate_sell_spice_amount(price)
 
@@ -153,8 +279,18 @@ def get_trade(agent):
         return True
 ```
 
-#### Method `Trader.trade` (`benchmarks/mesa_abm/model.py:141-169`)
+## Symbol: `Trader.trade` (`benchmarks/mesa_abm/model.py:141-169`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Class**: `Trader(CellAgent)`
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
     def trade(self, other):
         assert self.sugar > 0
         assert self.spice > 0
@@ -186,8 +322,18 @@ def get_trade(agent):
         self.trade(other)
 ```
 
-#### Method `Trader.move` (`benchmarks/mesa_abm/model.py:171-201`)
+## Symbol: `Trader.move` (`benchmarks/mesa_abm/model.py:171-201`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Class**: `Trader(CellAgent)`
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
     def move(self):
         neighboring_cells = [
             cell
@@ -221,8 +367,18 @@ def get_trade(agent):
         self.cell = self.random.choice(final_candidates)
 ```
 
-#### Method `Trader.eat` (`benchmarks/mesa_abm/model.py:203-210`)
+## Symbol: `Trader.eat` (`benchmarks/mesa_abm/model.py:203-210`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Class**: `Trader(CellAgent)`
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
     def eat(self):
         self.sugar += self.cell.sugar
         self.cell.sugar = 0
@@ -233,25 +389,53 @@ def get_trade(agent):
         self.spice -= self.metabolism_spice
 ```
 
-#### Method `Trader.maybe_die` (`benchmarks/mesa_abm/model.py:212-214`)
+## Symbol: `Trader.maybe_die` (`benchmarks/mesa_abm/model.py:212-214`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Class**: `Trader(CellAgent)`
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
     def maybe_die(self):
         if self.is_starved():
             self.remove()
 ```
 
-#### Method `Trader.trade_with_neighbors` (`benchmarks/mesa_abm/model.py:216-219`)
+## Symbol: `Trader.trade_with_neighbors` (`benchmarks/mesa_abm/model.py:216-219`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Class**: `Trader(CellAgent)`
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
     def trade_with_neighbors(self):
         for a in self.cell.get_neighborhood(radius=self.vision).agents:
             self.trade(a)
         return
 ```
 
-### Class `SugarscapeG1mt` (`benchmarks/mesa_abm/model.py:222-319`)
-
-#### Method `SugarscapeG1mt.__init__` (`benchmarks/mesa_abm/model.py:225-288`)
+## Symbol: `SugarscapeG1mt.__init__` (`benchmarks/mesa_abm/model.py:225-288`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Class**: `SugarscapeG1mt(Model)`
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
     def __init__(
         self,
         width=50,
@@ -318,8 +502,18 @@ def get_trade(agent):
         )
 ```
 
-#### Method `SugarscapeG1mt.step` (`benchmarks/mesa_abm/model.py:290-319`)
+## Symbol: `SugarscapeG1mt.step` (`benchmarks/mesa_abm/model.py:290-319`)
+- **Layer**: Agent & Spatial Environment (Editable Model) | **Class**: `SugarscapeG1mt(Model)`
 ```python
+# Module imports:
+from __future__ import annotations
+import math
+from pathlib import Path
+import mesa
+import numpy as np
+from mesa.discrete_space import CellAgent, OrthogonalVonNeumannGrid
+from mesa.discrete_space.property_layer import PropertyLayer
+
     def step(self):
         self.grid.sugar.data = np.minimum(
             self.grid.sugar.data + 1, self.sugar_distribution

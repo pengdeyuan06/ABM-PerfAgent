@@ -1,0 +1,27 @@
+--- a/benchmarks/pams_abm/adapter.py
++++ b/benchmarks/pams_abm/adapter.py
+@@ -98,17 +98,13 @@
+         )
+         if price is None:
+             raise AssertionError
+-        # Mirrors upstream PAMS market.py lines 1180-1189 (with upstream's TODO: faster impl)
+-        self.buy_order_book.priority_queue = [
+-            *popped_buy_orders,
+-            *self.buy_order_book.priority_queue,
+-        ]
+-        self.sell_order_book.priority_queue = [
+-            *popped_sell_orders,
+-            *self.sell_order_book.priority_queue,
+-        ]
+-        heapq.heapify(self.buy_order_book.priority_queue)
+-        heapq.heapify(self.sell_order_book.priority_queue)
++        # CoreOrder single-point optimization: incremental heappush O(k log N) instead of O(N) list concat + heapify
++        buy_pq = self.buy_order_book.priority_queue
++        for order in popped_buy_orders:
++            heapq.heappush(buy_pq, order)
++        sell_pq = self.sell_order_book.priority_queue
++        for order in popped_sell_orders:
++            heapq.heappush(sell_pq, order)
+         logs: List[ExecutionLog] = [
+             self._execute_orders(
+                 price=cast(float, price),

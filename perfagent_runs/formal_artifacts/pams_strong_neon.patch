@@ -1,0 +1,139 @@
+--- a/benchmarks/pams_abm/adapter.py
++++ b/benchmarks/pams_abm/adapter.py
+@@ -21,35 +21,54 @@
+     """OrderBook mirroring upstream PAMS expiration & removal (editable optimization target)."""
+ 
+     def _remove(self, order: Order) -> None:
+-        if order == self.priority_queue[0]:
+-            x = heapq.heappop(self.priority_queue)
+-            assert x == order
++        pq = self.priority_queue
++        if pq and pq[0] is order:
++            heapq.heappop(pq)
+         else:
+-            self.priority_queue.remove(order)
+-            heapq.heapify(self.priority_queue)
++            idx = -1
++            for i, item in enumerate(pq):
++                if item is order:
++                    idx = i
++                    break
++            if idx == -1:
++                pq.remove(order)
++                heapq.heapify(pq)
++            else:
++                last = pq.pop()
++                if idx < len(pq):
++                    pq[idx] = last
++                    heapq._siftup(pq, idx)
++                    heapq._siftdown(pq, 0, idx)
+         if order.placed_at is None:
+             raise AssertionError("the order is not yet placed")
+         if order.ttl is not None:
+             expiration_time = order.placed_at + order.ttl
+-            self.expire_time_list[expiration_time].remove(order)
++            exp_list = self.expire_time_list[expiration_time]
++            for i, item in enumerate(exp_list):
++                if item is order:
++                    exp_list.pop(i)
++                    break
++            else:
++                exp_list.remove(order)
+ 
+     def _check_expired_orders(self) -> List[ExpirationLog]:
+-        # Mirrors upstream PAMS order_book.py lines 141-170 (with upstream's TODO)
+-        delete_orders: List[Order] = sum(
+-            [value for key, value in self.expire_time_list.items() if key < self.time],
+-            [],
+-        )
++        expire_time_list = self.expire_time_list
++        now = self.time
+         delete_keys: List[int] = [
+-            key for key, value in self.expire_time_list.items() if key < self.time
++            key for key in expire_time_list if key < now
+         ]
+-        logs: List[ExpirationLog] = []
+-        if len(delete_orders) == 0:
+-            return logs
+-        for delete_order in delete_orders:
+-            log = ExpirationLog(
++        if not delete_keys:
++            return []
++        delete_orders: List[Order] = []
++        for key in delete_keys:
++            delete_orders.extend(expire_time_list.pop(key))
++        if not delete_orders:
++            return []
++        logs: List[ExpirationLog] = [
++            ExpirationLog(
+                 order_id=delete_order.order_id,
+                 market_id=delete_order.market_id,
+-                time=self.time,
++                time=now,
+                 order_time=delete_order.placed_at,
+                 agent_id=delete_order.agent_id,
+                 is_buy=delete_order.is_buy,
+@@ -58,11 +77,15 @@
+                 price=delete_order.price,
+                 ttl=delete_order.ttl,
+             )
+-            logs.append(log)
+-            self.priority_queue.remove(delete_order)
+-        heapq.heapify(self.priority_queue)
+-        for key in delete_keys:
+-            self.expire_time_list.pop(key)
++            for delete_order in delete_orders
++        ]
++        delete_ids = {id(o) for o in delete_orders}
++        pq = self.priority_queue
++        if len(delete_ids) == len(pq):
++            pq.clear()
++        else:
++            pq[:] = [o for o in pq if id(o) not in delete_ids]
++            heapq.heapify(pq)
+         return logs
+ 
+ 
+@@ -98,20 +121,29 @@
+         )
+         if price is None:
+             raise AssertionError
+-        # Mirrors upstream PAMS market.py lines 1180-1189 (with upstream's TODO: faster impl)
+-        self.buy_order_book.priority_queue = [
+-            *popped_buy_orders,
+-            *self.buy_order_book.priority_queue,
+-        ]
+-        self.sell_order_book.priority_queue = [
+-            *popped_sell_orders,
+-            *self.sell_order_book.priority_queue,
+-        ]
+-        heapq.heapify(self.buy_order_book.priority_queue)
+-        heapq.heapify(self.sell_order_book.priority_queue)
++        buy_pq = self.buy_order_book.priority_queue
++        if popped_buy_orders:
++            if len(popped_buy_orders) * 4 < len(buy_pq):
++                heappush = heapq.heappush
++                for o in popped_buy_orders:
++                    heappush(buy_pq, o)
++            else:
++                buy_pq.extend(popped_buy_orders)
++                heapq.heapify(buy_pq)
++        sell_pq = self.sell_order_book.priority_queue
++        if popped_sell_orders:
++            if len(popped_sell_orders) * 4 < len(sell_pq):
++                heappush = heapq.heappush
++                for o in popped_sell_orders:
++                    heappush(sell_pq, o)
++            else:
++                sell_pq.extend(popped_sell_orders)
++                heapq.heapify(sell_pq)
++        exec_price = cast(float, price)
++        execute_orders = self._execute_orders
+         logs: List[ExecutionLog] = [
+-            self._execute_orders(
+-                price=cast(float, price),
++            execute_orders(
++                price=exec_price,
+                 volume=x[0],
+                 buy_order=x[1],
+                 sell_order=x[2],

@@ -33,7 +33,6 @@ abm_phases:
   - decide
   - feed
   - move
-  - step
   - trade
   - update
   - agents.py
@@ -63,6 +62,8 @@ workload:
   - '{seed}'
   - --scenario
   - benchmarks.onboarded_schelling.model:SchellingScenario
+  - --init-kwargs-b64
+  - eyJ3aWR0aCI6NjAsImhlaWdodCI6NjAsImRlbnNpdHkiOjAuODUsIm1pbm9yaXR5X3BjIjowLjUsImhvbW9waGlseSI6MC43LCJyYWRpdXMiOjF9
   - --profile-out
   - '{prof_path}'
   bench_cmd:
@@ -78,6 +79,8 @@ workload:
   - '{seed}'
   - --scenario
   - benchmarks.onboarded_schelling.model:SchellingScenario
+  - --init-kwargs-b64
+  - eyJ3aWR0aCI6NjAsImhlaWdodCI6NjAsImRlbnNpdHkiOjAuODUsIm1pbm9yaXR5X3BjIjowLjUsImhvbW9waGlseSI6MC43LCJyYWRpdXMiOjF9
   seeds:
   - 42
   - 43
@@ -98,6 +101,8 @@ verify:
   - '{seed}'
   - --scenario
   - benchmarks.onboarded_schelling.model:SchellingScenario
+  - --init-kwargs-b64
+  - eyJ3aWR0aCI6NjAsImhlaWdodCI6NjAsImRlbnNpdHkiOjAuODUsIm1pbm9yaXR5X3BjIjowLjUsImhvbW9waGlseSI6MC43LCJyYWRpdXMiOjF9
   - --repo-root
   - '{repo_root}'
   strict_determinism: true

@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "abm-perfagent"
 version = "0.2.0"
@@ -6,6 +10,27 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = "EPL-1.0"
 license-files = ["LICENSE"]
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+    "pydantic>=2.9.0",
+    "pyyaml>=6.0.2",
+]
+
+[project.optional-dependencies]
+benchmarks = [
+    "numpy>=2.0.0",
+    "scipy>=1.14.0",
+    "mesa>=3.5.0",
+    "tqdm>=4.66.0",
+]
+dev = [
+    "pytest>=8.3.0",
+    "httpx>=0.27.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["perfagent*", "benchmarks*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

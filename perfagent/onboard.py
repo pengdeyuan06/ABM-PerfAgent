@@ -18,20 +18,24 @@ from __future__ import annotations
 import argparse
 import ast
 import base64
-import importlib.util
+import importlib
 import json
+import os
 import re
 import shutil
 import site
+import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from .auto_harness import check_baseline_repeatability, run_simulation
+from .auto_harness import check_baseline_repeatability
 from .profiler import profile_target
+from .sandbox import build_subprocess_env, inject_safe_path_flag
 from .schema import ABMTarget, get_repo_root, load_target
 
 _SKIP_FILENAMES = frozenset(
@@ -77,22 +81,41 @@ def _sanitize_target_name(name: str) -> str:
     return cleaned
 
 
+def _allowed_onboard_roots(repo_root: Path) -> list[Path]:
+    roots: list[Path] = [repo_root.resolve(), Path(tempfile.gettempdir()).resolve()]
+    extra = os.environ.get("PERFAGENT_ALLOWED_ONBOARD_ROOTS", "")
+    for item in extra.split(os.pathsep):
+        item = item.strip()
+        if item:
+            roots.append(Path(item).resolve())
+    return roots
+
+
 def _resolve_source(source: str, repo_root: Path) -> tuple[Path, str | None, str]:
     """Resolve `source` to (path, original_dotted_package_or_None, kind: 'file'|'dir').
 
-    Safely resolves installed Python packages on filesystem without eagerly importing
-    parent `__init__.py` (which may pull optional visualization/networkx dependencies).
+    Safely resolves installed Python packages on filesystem without importing parent
+    `__init__.py` (zero-execution static discovery) and restricts local paths to allowed roots.
     """
+    allowed_roots = _allowed_onboard_roots(repo_root)
+
     raw_path = Path(source)
     if raw_path.exists():
         resolved = raw_path.resolve()
+        if not any(resolved.is_relative_to(r) for r in allowed_roots):
+            raise PermissionError(
+                f"Onboard source path {source!r} is outside allowed roots "
+                "(set PERFAGENT_ALLOWED_ONBOARD_ROOTS to whitelist external directories)."
+            )
         return resolved, None, ("file" if resolved.is_file() else "dir")
 
     rel_path = (repo_root / source).resolve()
     if rel_path.exists():
+        if not any(rel_path.is_relative_to(r) for r in allowed_roots):
+            raise PermissionError(f"Onboard source path traversal blocked: {source!r}")
         return rel_path, None, ("file" if rel_path.is_file() else "dir")
 
-    # Try resolving dotted Python module/package via sys.path + site-packages directly
+    # Resolve dotted Python module/package purely via filesystem lookup (ZERO code execution!)
     if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*", source):
         parts = source.split(".")
         search_roots: list[Path] = []
@@ -110,21 +133,8 @@ def _resolve_source(source: str, repo_root: Path) -> tuple[Path, str | None, str
                 parent_pkg = ".".join(parts[:-1]) or None
                 return mod_candidate.resolve(), parent_pkg, "file"
 
-        # Fallback: standard importlib.util.find_spec for top-level packages
-        try:
-            spec = importlib.util.find_spec(source)
-        except Exception:
-            spec = None
-        if spec is not None:
-            if spec.submodule_search_locations:
-                p = Path(next(iter(spec.submodule_search_locations))).resolve()
-                return p, source, "dir"
-            if spec.origin:
-                p = Path(spec.origin).resolve()
-                return p, ".".join(parts[:-1]) or None, "file"
-
     raise FileNotFoundError(
-        f"Cannot resolve ABM source {source!r} as a local file/directory or installed Python package."
+        f"Cannot resolve ABM source {source!r} as an allowed local file/directory or installed Python package."
     )
 
 
@@ -153,6 +163,8 @@ def inspect_abm_files(
     uses_numpy = False
     uses_grid = False
 
+    # Pass 1: parse all files and collect class declarations + imports
+    parsed_classes: list[tuple[str, str, ast.ClassDef, list[str], list[str]]] = []
     for fpath in sorted(py_files, key=lambda p: p.name):
         fname = fpath.name
         if fname in _SKIP_FILENAMES or fname.startswith("test_") or fname.endswith("_test.py"):
@@ -188,54 +200,63 @@ def inspect_abm_files(
                 for item in node.body
                 if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
             ]
-            has_step = "step" in methods
             cls_src = ast.get_source_segment(text, node) or ""
             if "grid" in cls_src or "space" in cls_src:
                 uses_grid = True
+            parsed_classes.append((fname, cls_src, node, bases, methods))
 
-            # Detect Mesa Scenario classes
-            if any(b == "Scenario" or b.endswith("Scenario") for b in bases) or (
-                node.name.endswith("Scenario") and not has_step
-            ):
-                scenario_candidates.append((fname, node.name))
+    # Pass 2: fixed-point agent inheritance discovery (order-independent across files)
+    known_agent_set: set[str] = set()
+    changed = True
+    while changed:
+        changed = False
+        for fname, cls_src, node, bases, methods in parsed_classes:
+            if node.name in known_agent_set:
                 continue
-
-            # Detect Agent classes (direct or transitive subclasses within scanned files)
-            is_agent_base = any(
+            if any(
                 b in ("Agent", "CellAgent", "FixedAgent", "AgentBase")
                 or b.endswith("Agent")
-                or b in agent_classes
+                or b in known_agent_set
                 for b in bases
-            )
-            if is_agent_base:
-                agent_classes.append(node.name)
-                for m in methods:
-                    if not m.startswith("__"):
-                        agent_methods.append(m)
-                continue
+            ):
+                known_agent_set.add(node.name)
+                changed = True
 
-            # Score candidate Model classes
-            score = 0
-            if any(b == "Model" or b.endswith("Model") for b in bases):
-                score += 100
-            if has_step:
-                score += 30
-            if fname == "model.py":
-                score += 20
-            if any(kw in cls_src for kw in ("self.agents", "self.grid", "self.datacollector", "create_agents")):
-                score += 25
-            if any(kw in node.name.lower() for kw in ("model", "sim", "market", "world", "env")):
-                score += 10
-            if entry_class_override and node.name == entry_class_override:
-                score += 1000
-            if score >= 30:
-                model_candidates.append((score, fname, node.name))
-            elif has_step:
-                # Non-Model helper class with step() is likely a custom agent class
-                agent_classes.append(node.name)
-                for m in methods:
-                    if not m.startswith("__"):
-                        agent_methods.append(m)
+    for fname, cls_src, node, bases, methods in parsed_classes:
+        has_step = "step" in methods
+        if any(b == "Scenario" or b.endswith("Scenario") for b in bases) or (
+            node.name.endswith("Scenario") and not has_step
+        ):
+            scenario_candidates.append((fname, node.name))
+            continue
+
+        if node.name in known_agent_set:
+            agent_classes.append(node.name)
+            for m in methods:
+                if not m.startswith("__") and m != "step":
+                    agent_methods.append(m)
+            continue
+
+        score = 0
+        if any(b == "Model" or b.endswith("Model") for b in bases):
+            score += 100
+        if has_step:
+            score += 30
+        if fname == "model.py":
+            score += 20
+        if any(kw in cls_src for kw in ("self.agents", "self.grid", "self.datacollector", "create_agents")):
+            score += 25
+        if any(kw in node.name.lower() for kw in ("model", "sim", "market", "world", "env")):
+            score += 10
+        if entry_class_override and node.name == entry_class_override:
+            score += 1000
+        if score >= 30:
+            model_candidates.append((score, fname, node.name))
+        elif has_step:
+            agent_classes.append(node.name)
+            for m in methods:
+                if not m.startswith("__") and m != "step":
+                    agent_methods.append(m)
 
     if not model_candidates:
         raise ValueError(
@@ -306,7 +327,7 @@ def _build_rag_chunks_for_target(
     editable_rel_paths: list[str],
     repo_root: Path,
 ) -> Path:
-    """Generate Layer-2 AST Code Chunks Markdown for the newly onboarded target."""
+    """Generate Layer-2 AST Code Chunks Markdown (preserving imports, base classes & decorators)."""
     out_dir = repo_root / "knowledge_base" / "02_repo_code_chunks"
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / f"{target_name}_code_chunks.md"
@@ -327,27 +348,38 @@ def _build_rag_chunks_for_target(
             tree = ast.parse(source)
         except SyntaxError:
             continue
-        sections.append(f"## File: `{rel}`")
-        sections.append("")
+        import_lines = [
+            "\n".join(lines[n.lineno - 1 : n.end_lineno])
+            for n in tree.body
+            if isinstance(n, (ast.Import, ast.ImportFrom))
+        ]
+        imports_header = "\n".join(import_lines)
         for node in tree.body:
             if isinstance(node, ast.ClassDef):
+                bases = ", ".join(_base_names(node)) or "object"
                 for item in node.body:
                     if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
                         sym = f"{node.name}.{item.name}"
-                        snippet = "\n".join(lines[item.lineno - 1 : item.end_lineno])
+                        start = min([item.lineno] + [d.lineno for d in item.decorator_list]) - 1
+                        snippet = "\n".join(lines[start : item.end_lineno])
                         sections += [
-                            f"### Symbol: `{sym}` (`{rel}:{item.lineno}-{item.end_lineno}`)",
+                            f"## Symbol: `{sym}` (`{rel}:{start + 1}-{item.end_lineno}`)",
+                            f"- **File**: `{rel}` | **Class**: `{node.name}({bases})`",
                             "```python",
+                            *(["# Module imports:", imports_header, ""] if imports_header else []),
                             snippet,
                             "```",
                             "",
                         ]
             elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 sym = node.name
-                snippet = "\n".join(lines[node.lineno - 1 : node.end_lineno])
+                start = min([node.lineno] + [d.lineno for d in node.decorator_list]) - 1
+                snippet = "\n".join(lines[start : node.end_lineno])
                 sections += [
-                    f"### Symbol: `{sym}` (`{rel}:{node.lineno}-{node.end_lineno}`)",
+                    f"## Symbol: `{sym}` (`{rel}:{start + 1}-{node.end_lineno}`)",
+                    f"- **File**: `{rel}` | **Top-level function**",
                     "```python",
+                    *(["# Module imports:", imports_header, ""] if imports_header else []),
                     snippet,
                     "```",
                     "",
@@ -355,6 +387,35 @@ def _build_rag_chunks_for_target(
 
     out_path.write_text("\n".join(sections), encoding="utf-8")
     return out_path
+
+
+def _run_isolated_smoke(cfg: ABMTarget, seed: int, repo_root: Path) -> dict[str, Any]:
+    """Run onboarding baseline smoke test in an isolated subprocess with timeout (never in FastAPI main process)."""
+    cmd = inject_safe_path_flag(
+        [
+            tok.format(python=sys.executable, seed=seed, repo_root=str(repo_root))
+            for tok in cfg.workload.bench_cmd
+        ]
+    )
+    env = build_subprocess_env(cfg, candidate_id=None, repo_root=repo_root)
+    proc = subprocess.run(
+        cmd,
+        cwd=str(repo_root),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=cfg.workload.timeout_s,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"Isolated smoke run failed (exit={proc.returncode}): {proc.stderr[-800:]}")
+    for line in reversed(proc.stdout.splitlines()):
+        s = line.strip()
+        if s.startswith("{") and s.endswith("}"):
+            data = json.loads(s)
+            if "sim_s" not in data and "sim_time_s" in data:
+                data["sim_s"] = data["sim_time_s"]
+            return data
+    raise RuntimeError("Isolated smoke run produced no JSON output.")
 
 
 def onboard_abm(
@@ -368,7 +429,7 @@ def onboard_abm(
     entry_class: str | None = None,
     scenario_class: str | None = None,
     verify_repeatability: bool = True,
-    overwrite: bool = True,
+    overwrite: bool = False,
     repo_root: Path | None = None,
 ) -> dict[str, Any]:
     """One-shot zero-boilerplate onboarding: inspect -> stage -> generate YAML & RAG -> verify repeatability & profile."""
@@ -579,13 +640,7 @@ def onboard_abm(
         )
 
     profile_res = profile_target(validated_cfg, seed=chosen_seeds[0], top_k=8, repo_root=root)
-    sim_smoke = run_simulation(
-        entry_spec=entry_spec,
-        steps=steps,
-        seed=chosen_seeds[0],
-        scenario_spec=scenario_spec,
-        init_kwargs=kwargs_dict,
-    )
+    sim_smoke = _run_isolated_smoke(validated_cfg, seed=chosen_seeds[0], repo_root=root)
 
     dominant = (
         profile_res["abm_phase_breakdown"][0]
@@ -659,6 +714,7 @@ def main() -> None:
     parser.add_argument("--entry-class", default=None, help="Optional explicit Model class name")
     parser.add_argument("--scenario-class", default=None, help="Optional explicit Scenario class name")
     parser.add_argument("--skip-repeatability", action="store_true")
+    parser.add_argument("--overwrite", action="store_true", help="Overwrite an existing onboarded target")
     args = parser.parse_args()
 
     seeds = [int(s.strip()) for s in args.seeds.split(",") if s.strip()]
@@ -674,6 +730,7 @@ def main() -> None:
         entry_class=args.entry_class,
         scenario_class=args.scenario_class,
         verify_repeatability=not args.skip_repeatability,
+        overwrite=args.overwrite,
     )
     print(json.dumps(res, ensure_ascii=False, indent=2))
     raise SystemExit(0 if res["ok"] else 1)

@@ -1,10 +1,11 @@
 app:
   description: >-
-    ABM-PerfAgent: Full Closed-Loop Performance Optimization Workflow for
-    Deterministic Multi-Agent Simulations (PAMS Financial ABM & Official Mesa
-    SugarscapeG1mt). Includes Amdahl Gate, AST symbol_edits, Butterfly-Effect
-    Determinism Gate, Seed-Stratified Paired Benchmark, and Automatic
-    /accept or /rollback + Layer-3 Dynamic Memory Card generation.
+    ABM-PerfAgent Governed Single-Iteration Workflow (for autonomous multi-turn
+    self-healing loops, import dify/openapi_tools.json into Dify Agent Mode).
+    Uses strict JSON parsing (immune to compact FastAPI JSON formatting),
+    server-side /session/start circuit-breaker, Amdahl Gate, AST symbol_edits,
+    process-isolated Determinism Gate, Paired Statistical Benchmark, and
+    automatic /accept or /rollback + Layer-3 Dynamic Memory Card generation.
   icon: "⚡"
   icon_background: "#E8F4FD"
   mode: workflow
@@ -26,8 +27,18 @@ workflow:
   features: {}
   graph:
     edges:
-      - id: e-start-profile
+      - id: e-start-session
         source: node_start
+        sourceHandle: source
+        target: node_http_session
+        targetHandle: target
+      - id: e-session-extract
+        source: node_http_session
+        sourceHandle: source
+        target: node_code_parse_session
+        targetHandle: target
+      - id: e-session-profile
+        source: node_code_parse_session
         sourceHandle: source
         target: node_http_profile
         targetHandle: target
@@ -46,8 +57,13 @@ workflow:
         sourceHandle: source
         target: node_llm_diagnose
         targetHandle: target
-      - id: e-diagnose-if-amdahl
+      - id: e-diagnose-parse
         source: node_llm_diagnose
+        sourceHandle: source
+        target: node_code_parse_diagnose
+        targetHandle: target
+      - id: e-parse-if-amdahl
+        source: node_code_parse_diagnose
         sourceHandle: source
         target: node_if_amdahl
         targetHandle: target
@@ -66,8 +82,13 @@ workflow:
         sourceHandle: source
         target: node_http_verify
         targetHandle: target
-      - id: e-verify-if-det
+      - id: e-verify-parse
         source: node_http_verify
+        sourceHandle: source
+        target: node_code_parse_verify
+        targetHandle: target
+      - id: e-parse-if-det
+        source: node_code_parse_verify
         sourceHandle: source
         target: node_if_determinism
         targetHandle: target
@@ -86,8 +107,13 @@ workflow:
         sourceHandle: source
         target: node_llm_report_reject
         targetHandle: target
-      - id: e-bench-if-speedup
+      - id: e-bench-parse
         source: node_http_benchmark
+        sourceHandle: source
+        target: node_code_parse_bench
+        targetHandle: target
+      - id: e-parse-if-speedup
+        source: node_code_parse_bench
         sourceHandle: source
         target: node_if_speedup
         targetHandle: target
@@ -133,19 +159,54 @@ workflow:
           title: Start (Select ABM Target)
           type: start
           variables:
-            - label: ABM Target (pams / mesa)
-              max_length: 32
-              options: ["pams", "mesa"]
+            - label: ABM Target (pams / mesa / wolf_sheep / schelling / custom)
+              max_length: 64
               required: true
-              type: select
+              type: text-input
               variable: target
             - label: Optimization Goal
               max_length: 300
               required: true
               type: paragraph
               variable: goal
+      - id: node_http_session
+        position: {x: 240, y: 280}
+        data:
+          title: "0. Start Bounded Session (/session/start)"
+          type: http-request
+          method: post
+          url: "{{#env.HARNESS_URL#}}/session/start"
+          headers: "X-API-Key:{{#env.HARNESS_API_KEY#}}\nContent-Type:application/json"
+          body:
+            type: json
+            data: '{"target": "{{#node_start.target#}}", "max_attempts": 3, "max_consecutive_failures": 2}'
+          timeout:
+            connect: 10
+            read: 30
+            write: 10
+      - id: node_code_parse_session
+        position: {x: 440, y: 280}
+        data:
+          title: "0b. Extract session_id & Layer-3 Lessons"
+          type: code
+          code_language: python3
+          variables:
+            - value_selector: ["node_http_session", "body"]
+              variable: session_body
+          outputs:
+            session_id:
+              type: string
+            recent_lessons_md:
+              type: string
+          code: |
+            import json
+            def main(session_body: str) -> dict:
+                data = json.loads(session_body)
+                lessons = data.get("recent_lessons", [])
+                md = "\n".join(f"- {x.get('lesson_file')}: {x.get('root_cause')}" for x in lessons) or "(no prior failure lessons)"
+                return {"session_id": str(data.get("session_id", "")), "recent_lessons_md": md}
       - id: node_http_profile
-        position: {x: 280, y: 280}
+        position: {x: 640, y: 280}
         data:
           title: "1. ABM 4-Phase Profiler (/profile)"
           type: http-request
@@ -154,15 +215,15 @@ workflow:
           headers: "X-API-Key:{{#env.HARNESS_API_KEY#}}\nContent-Type:application/json"
           body:
             type: json
-            data: '{"target": "{{#node_start.target#}}", "top_k": 10}'
+            data: '{"target": "{{#node_start.target#}}", "session_id": "{{#node_code_parse_session.session_id#}}", "top_k": 10}'
           timeout:
             connect: 10
             read: 60
             write: 10
       - id: node_code_extract_query
-        position: {x: 540, y: 280}
+        position: {x: 860, y: 280}
         data:
-          title: "2. Extract Clean RAG Query"
+          title: "2. Extract Clean RAG Query & Editable Sources"
           type: code
           code_language: python3
           variables:
@@ -173,19 +234,28 @@ workflow:
               type: string
             profile_md:
               type: string
+            editable_sources_md:
+              type: string
           code: |
             import json
             def main(profile_body: str) -> dict:
                 try:
                     data = json.loads(profile_body)
+                    srcs = data.get("editable_sources", {})
+                    src_blocks = [f"### {p}\n```python\n{c}\n```" for p, c in srcs.items()]
                     return {
                         "rag_query": str(data.get("rag_query", profile_body[:400])),
                         "profile_md": str(data.get("summary_markdown", profile_body[:3000])),
+                        "editable_sources_md": "\n\n".join(src_blocks)[:24000],
                     }
                 except Exception:
-                    return {"rag_query": profile_body[:400], "profile_md": profile_body[:3000]}
+                    return {
+                        "rag_query": profile_body[:400],
+                        "profile_md": profile_body[:3000],
+                        "editable_sources_md": "",
+                    }
       - id: node_rag
-        position: {x: 800, y: 280}
+        position: {x: 1080, y: 280}
         data:
           title: "3. ABM Performance Analysis & Code RAG"
           type: knowledge-retrieval
@@ -197,7 +267,7 @@ workflow:
             score_threshold: 0.25
             reranking_enable: false
       - id: node_llm_diagnose
-        position: {x: 1060, y: 280}
+        position: {x: 1300, y: 280}
         data:
           title: "4. ABM Diagnosis & Amdahl Planner"
           type: llm
@@ -211,23 +281,52 @@ workflow:
             - role: system
               text: >-
                 You are an expert Performance Systems Engineer for Deterministic Multi-Agent
-                Simulations (ABMs). Analyze the 4-phase ABM profile and retrieved performance
-                analysis RAG docs. Follow Amdahl's Law (skip if 4x ceiling < 1.05x), cite exact
-                complexity/cost models from RAG, avoid intra-step multithreading on small batches,
-                and preserve strict PRNG draw order, tie-breaking, and IEEE 754 semantics.
-                Output strict JSON with keys: should_optimize, skip_reason, target_abm_phase,
-                target_file, target_symbols, amdahl_4x_ceiling, hypothesis, rag_principles_cited,
-                determinism_risk_plan.
+                Simulations (ABMs). Analyze the editable call-site attribution, 4-phase ABM profile,
+                recent Layer-3 failure lessons, and retrieved general performance RAG docs.
+                Follow Amdahl's Law (skip if editable_amdahl_4x_ceiling < 1.05x), avoid intra-step
+                multithreading on small batches, and preserve strict PRNG draw order, tie-breaking,
+                and IEEE 754 semantics. Output strict JSON with keys: should_optimize, skip_reason,
+                target_abm_phase, target_file, target_symbols, amdahl_4x_ceiling, hypothesis,
+                rag_principles_cited, determinism_risk_plan.
             - role: user
               text: >-
                 Target: {{#node_start.target#}}
                 Goal: {{#node_start.goal#}}
+                Recent Layer-3 Failure Lessons:
+                {{#node_code_parse_session.recent_lessons_md#}}
                 Profile Summary:
                 {{#node_code_extract_query.profile_md#}}
-                Retrieved Performance Analysis & Code RAG:
+                Retrieved Performance Analysis RAG:
                 {{#node_rag.result#}}
+      - id: node_code_parse_diagnose
+        position: {x: 1520, y: 280}
+        data:
+          title: "4b. Strict JSON Parse (Diagnosis)"
+          type: code
+          code_language: python3
+          variables:
+            - value_selector: ["node_llm_diagnose", "text"]
+              variable: diag_text
+          outputs:
+            should_optimize:
+              type: string
+            hypothesis:
+              type: string
+          code: |
+            import json, re
+            def main(diag_text: str) -> dict:
+                s = diag_text.strip()
+                m = re.search(r"\{.*\}", s, flags=re.DOTALL)
+                try:
+                    obj = json.loads(m.group(0) if m else s)
+                    return {
+                        "should_optimize": "true" if bool(obj.get("should_optimize")) else "false",
+                        "hypothesis": str(obj.get("hypothesis", ""))[:400],
+                    }
+                except Exception:
+                    return {"should_optimize": "false", "hypothesis": ""}
       - id: node_if_amdahl
-        position: {x: 1320, y: 280}
+        position: {x: 1740, y: 280}
         data:
           title: "5. Amdahl Gate"
           type: if-else
@@ -235,11 +334,11 @@ workflow:
             - case_id: "true"
               logical_operator: and
               conditions:
-                - comparison_operator: contains
-                  value: '"should_optimize": true'
-                  variable_selector: ["node_llm_diagnose", "text"]
+                - comparison_operator: is
+                  value: "true"
+                  variable_selector: ["node_code_parse_diagnose", "should_optimize"]
       - id: node_end_skip
-        position: {x: 1600, y: 520}
+        position: {x: 1980, y: 520}
         data:
           title: "End (Skipped by Amdahl Gate)"
           type: end
@@ -247,7 +346,7 @@ workflow:
             - value_selector: ["node_llm_diagnose", "text"]
               variable: diagnosis_report
       - id: node_llm_patch
-        position: {x: 1600, y: 200}
+        position: {x: 1980, y: 200}
         data:
           title: "6. Minimal-Diff AST Optimizer (symbol_edits)"
           type: llm
@@ -261,34 +360,80 @@ workflow:
             - role: system
               text: >-
                 Generate a surgical deterministic code patch as valid raw JSON for POST /apply_and_verify
-                using AST symbol_edits: {"target": "...", "hypothesis": "...", "symbol_edits": [{"path": "...",
-                "symbol": "ClassName.method_name", "replacement": "def method_name(...):\n    ..."}]}.
-                Edit ONLY editable_paths. Preserve bit-identical IEEE 754 ops, math.isclose tolerances,
+                using AST symbol_edits: {"target": "...", "session_id": "...", "hypothesis": "...",
+                "symbol_edits": [{"path": "...", "symbol": "ClassName.method_name", "replacement": "def method_name(...):\n    ..."}]}.
+                Edit ONLY editable_paths. Preserve bit-identical IEEE 754 ops, tolerances,
                 iteration/tie-breaking order, and PRNG draw order. Output raw JSON only.
             - role: user
               text: >-
                 Target: {{#node_start.target#}}
+                Session ID: {{#node_code_parse_session.session_id#}}
                 Diagnosis Plan:
                 {{#node_llm_diagnose.text#}}
-                Source Code & Analysis from RAG:
+                Editable Source Code:
+                {{#node_code_extract_query.editable_sources_md#}}
+                Retrieved Performance Analysis RAG:
                 {{#node_rag.result#}}
       - id: node_http_verify
-        position: {x: 1860, y: 200}
+        position: {x: 2220, y: 200}
         data:
           title: "7. Sandbox & Butterfly-Effect Gate (/apply_and_verify)"
           type: http-request
           method: post
           url: "{{#env.HARNESS_URL#}}/apply_and_verify"
-          headers: "X-API-Key:{{#env.HARNESS_API_KEY#}}\nContent-Type:application/json"
+          headers: "X-API-Key:{{#env.HARNESS_API_KEY#}}\nX-Session-Id:{{#node_code_parse_session.session_id#}}\nContent-Type:application/json"
           body:
             type: raw-text
             data: "{{#node_llm_patch.text#}}"
           timeout:
             connect: 10
-            read: 60
+            read: 90
             write: 10
+      - id: node_code_parse_verify
+        position: {x: 2440, y: 200}
+        data:
+          title: "7b. Strict JSON Parse (/apply_and_verify)"
+          type: code
+          code_language: python3
+          variables:
+            - value_selector: ["node_http_verify", "body"]
+              variable: verify_body
+            - value_selector: ["node_start", "target"]
+              variable: target_name
+            - value_selector: ["node_code_parse_session", "session_id"]
+              variable: session_id
+            - value_selector: ["node_code_parse_diagnose", "hypothesis"]
+              variable: hypothesis
+          outputs:
+            passed:
+              type: string
+            bench_payload:
+              type: string
+            rollback_payload:
+              type: string
+          code: |
+            import json
+            def main(verify_body: str, target_name: str, session_id: str, hypothesis: str) -> dict:
+                obj = json.loads(verify_body)
+                passed = bool(obj.get("passed", False))
+                cid = str(obj.get("candidate_id", ""))
+                decision = "REJECT_ANTI_CHEAT" if obj.get("anti_cheat_blocked") else "REJECT_DETERMINISM"
+                bench_req = {"target": target_name, "candidate_id": cid, "session_id": session_id}
+                rb_req = {
+                    "target": target_name,
+                    "candidate_id": cid,
+                    "session_id": session_id,
+                    "hypothesis": hypothesis,
+                    "decision": decision,
+                    "root_cause": str(obj.get("divergence_detail") or obj.get("summary") or "Failed determinism gate"),
+                }
+                return {
+                    "passed": "true" if passed else "false",
+                    "bench_payload": json.dumps(bench_req, ensure_ascii=False),
+                    "rollback_payload": json.dumps(rb_req, ensure_ascii=False),
+                }
       - id: node_if_determinism
-        position: {x: 2120, y: 200}
+        position: {x: 2660, y: 200}
         data:
           title: "8. Determinism 100% Pass?"
           type: if-else
@@ -296,11 +441,11 @@ workflow:
             - case_id: "true"
               logical_operator: and
               conditions:
-                - comparison_operator: contains
-                  value: '"passed": true'
-                  variable_selector: ["node_http_verify", "body"]
+                - comparison_operator: is
+                  value: "true"
+                  variable_selector: ["node_code_parse_verify", "passed"]
       - id: node_http_benchmark
-        position: {x: 2380, y: 80}
+        position: {x: 2900, y: 80}
         data:
           title: "9a. Seed-Stratified Paired Benchmark (/benchmark)"
           type: http-request
@@ -309,13 +454,13 @@ workflow:
           headers: "X-API-Key:{{#env.HARNESS_API_KEY#}}\nContent-Type:application/json"
           body:
             type: raw-text
-            data: "{{#node_http_verify.body#}}"
+            data: "{{#node_code_parse_verify.bench_payload#}}"
           timeout:
             connect: 10
             read: 120
             write: 10
       - id: node_http_rollback_det
-        position: {x: 2380, y: 380}
+        position: {x: 2900, y: 380}
         data:
           title: "9b. Auto Rollback & Lesson Card (/rollback)"
           type: http-request
@@ -324,13 +469,63 @@ workflow:
           headers: "X-API-Key:{{#env.HARNESS_API_KEY#}}\nContent-Type:application/json"
           body:
             type: raw-text
-            data: "{{#node_http_verify.body#}}"
+            data: "{{#node_code_parse_verify.rollback_payload#}}"
           timeout:
             connect: 10
             read: 30
             write: 10
+      - id: node_code_parse_bench
+        position: {x: 3120, y: 80}
+        data:
+          title: "9c. Strict JSON Parse (/benchmark)"
+          type: code
+          code_language: python3
+          variables:
+            - value_selector: ["node_http_benchmark", "body"]
+              variable: bench_body
+            - value_selector: ["node_start", "target"]
+              variable: target_name
+            - value_selector: ["node_code_parse_session", "session_id"]
+              variable: session_id
+            - value_selector: ["node_code_parse_diagnose", "hypothesis"]
+              variable: hypothesis
+          outputs:
+            should_accept:
+              type: string
+            accept_payload:
+              type: string
+            rollback_payload:
+              type: string
+          code: |
+            import json
+            def main(bench_body: str, target_name: str, session_id: str, hypothesis: str) -> dict:
+                obj = json.loads(bench_body)
+                ok = bool(obj.get("should_accept", False))
+                cid = str(obj.get("candidate_id", ""))
+                verdict = str(obj.get("verdict", "NO_RELIABLE_GAIN"))
+                decision = "REJECT_REGRESSION" if verdict == "PERFORMANCE_REGRESSION" else "REJECT_NO_GAIN"
+                acc_req = {
+                    "target": target_name,
+                    "candidate_id": cid,
+                    "session_id": session_id,
+                    "hypothesis": hypothesis,
+                    "promote_to_workspace": False,
+                }
+                rb_req = {
+                    "target": target_name,
+                    "candidate_id": cid,
+                    "session_id": session_id,
+                    "hypothesis": hypothesis,
+                    "decision": decision,
+                    "root_cause": str(obj.get("summary_markdown") or verdict),
+                }
+                return {
+                    "should_accept": "true" if ok else "false",
+                    "accept_payload": json.dumps(acc_req, ensure_ascii=False),
+                    "rollback_payload": json.dumps(rb_req, ensure_ascii=False),
+                }
       - id: node_if_speedup
-        position: {x: 2640, y: 80}
+        position: {x: 3340, y: 80}
         data:
           title: "10. 95% CI Significant Speedup?"
           type: if-else
@@ -338,11 +533,11 @@ workflow:
             - case_id: "true"
               logical_operator: and
               conditions:
-                - comparison_operator: contains
-                  value: '"should_accept": true'
-                  variable_selector: ["node_http_benchmark", "body"]
+                - comparison_operator: is
+                  value: "true"
+                  variable_selector: ["node_code_parse_bench", "should_accept"]
       - id: node_http_accept
-        position: {x: 2900, y: 0}
+        position: {x: 3580, y: 0}
         data:
           title: "11a. Record Accepted Evidence (/accept)"
           type: http-request
@@ -351,13 +546,13 @@ workflow:
           headers: "X-API-Key:{{#env.HARNESS_API_KEY#}}\nContent-Type:application/json"
           body:
             type: raw-text
-            data: "{{#node_http_benchmark.body#}}"
+            data: "{{#node_code_parse_bench.accept_payload#}}"
           timeout:
             connect: 10
             read: 30
             write: 10
       - id: node_http_rollback_reg
-        position: {x: 2900, y: 200}
+        position: {x: 3580, y: 200}
         data:
           title: "11b. Rollback Regression (/rollback)"
           type: http-request
@@ -366,13 +561,13 @@ workflow:
           headers: "X-API-Key:{{#env.HARNESS_API_KEY#}}\nContent-Type:application/json"
           body:
             type: raw-text
-            data: "{{#node_http_benchmark.body#}}"
+            data: "{{#node_code_parse_bench.rollback_payload#}}"
           timeout:
             connect: 10
             read: 30
             write: 10
       - id: node_llm_report_accept
-        position: {x: 3160, y: 0}
+        position: {x: 3820, y: 0}
         data:
           title: "12a. Accepted PR & Evidence Report"
           type: llm
@@ -394,7 +589,7 @@ workflow:
                 Benchmark: {{#node_http_benchmark.body#}}
                 Ledger Accept: {{#node_http_accept.body#}}
       - id: node_llm_report_reg
-        position: {x: 3160, y: 200}
+        position: {x: 3820, y: 200}
         data:
           title: "12b. Negative-Speedup Root-Cause Card"
           type: llm
@@ -416,7 +611,7 @@ workflow:
                 Benchmark: {{#node_http_benchmark.body#}}
                 Rollback Record: {{#node_http_rollback_reg.body#}}
       - id: node_llm_report_reject
-        position: {x: 2640, y: 380}
+        position: {x: 3180, y: 380}
         data:
           title: "12c. Butterfly-Effect Rejection & Lesson Card"
           type: llm
@@ -438,7 +633,7 @@ workflow:
                 Verification Failure: {{#node_http_verify.body#}}
                 Rollback Record: {{#node_http_rollback_det.body#}}
       - id: node_end_accept
-        position: {x: 3420, y: 0}
+        position: {x: 4060, y: 0}
         data:
           title: "End (ACCEPTED)"
           type: end
@@ -446,7 +641,7 @@ workflow:
             - value_selector: ["node_llm_report_accept", "text"]
               variable: final_report
       - id: node_end_reg
-        position: {x: 3420, y: 200}
+        position: {x: 4060, y: 200}
         data:
           title: "End (ROLLED BACK - No Speedup)"
           type: end
@@ -454,7 +649,7 @@ workflow:
             - value_selector: ["node_llm_report_reg", "text"]
               variable: final_report
       - id: node_end_reject
-        position: {x: 2900, y: 380}
+        position: {x: 3440, y: 380}
         data:
           title: "End (ROLLED BACK - Determinism Failed)"
           type: end

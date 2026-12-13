@@ -1,44 +1,41 @@
-# Performance Analysis 01: CPython Container Complexity & Rich-Object Comparison Overhead
+# Performance Analysis 01: CPython Container Complexity & Rich-Object Overhead
 
 ## 1. Profiler Diagnostic Signatures
-Look for these patterns in `cProfile` simulation-only reports:
-- High `ncalls` and `tottime` inside `__lt__`, `__gt__`, `__eq__`, `__ne__`, or helper validators like `_check_comparability` and `typing.cast`.
-- High `cumtime` inside `<method 'remove' of 'list' objects>` or `list.__contains__`.
-- Unexpectedly high allocation / GC pressure from list concatenation patterns such as `sum(list_of_lists, [])` or repeated `[*a, *b]` copies inside inner loops.
+Look for these general patterns in simulation-only `cProfile` reports:
+- High call counts (`ncalls`) and self-time (`tottime`) inside Python comparison dunder methods (`__lt__`, `__gt__`, `__eq__`, `__ne__`) or runtime type-checking helpers.
+- High cumulative time (`cumtime`) inside linear container scans such as `<method 'remove' of 'list' objects>`, `list.index`, or `list.__contains__`.
+- Elevated allocation / GC overhead caused by repeated list concatenation (`sum(sublists, [])` or incremental copying inside tight loops).
 
 ## 2. Quantitative Cost Model
-In CPython, algorithmic complexity is multiplied by **Python object dispatch cost**:
-- Comparing two rich Python domain objects via custom `__lt__`/`__eq__` executes 10–30 Python bytecode instructions (plus attribute lookups, type checks, and `typing.cast` calls), costing ~300–800 ns per comparison vs. ~1 ns in C.
-- **`list.remove(x)` inside a loop of $m$ deletions on a list of size $n$**:
-  - Scans on average $n/2$ elements per removal, triggering $\approx \frac{m \cdot n}{2}$ Python `__eq__` calls plus C-level pointer shifting.
-  - For $n = 1{,}000$ and $m = 100$, a single step triggers **~50,000 Python equality calls** (~25 ms/step). Over 100 steps this alone wastes seconds.
-- **`sum(chunks, [])` over $k$ sublists totaling $M$ elements**:
-  - Allocates a fresh list on every iteration, copying cumulative prefixes for $\Theta(k \cdot M)$ work instead of $\Theta(M)$.
-- **NumPy Scalar Boxing Penalty (`np.float64` / `np.int64` inside Python scalar loops)**:
-  - Indexing a single element `arr[x, y]` from a NumPy array returns a boxed `np.float64` scalar, NOT a native Python `float`.
-  - Arithmetic like `(a + arr[x, y]) ** exp` on boxed NumPy scalars routes through NumPy's scalar ufunc dispatch and allocates a new NumPy object per operation — **5×–10× slower than native Python `float`** in tight scalar loops!
-  - **Fix**: Either vectorize the whole operation over arrays (bulk NumPy ufunc), OR when operating element-by-element in a Python loop, convert the 2D array to `list[list[float]]` (`.tolist()`) or native `float`/`int` scalars once per step (bit-identical IEEE 754 double!).
+In CPython, asymptotic complexity is amplified by **per-operation object dispatch overhead**:
+- Comparing two rich domain objects via Python-level `__lt__`/`__eq__` executes dozens of bytecode instructions (attribute loads, type validation, branch checks), costing hundreds of nanoseconds per comparison versus single-digit nanoseconds in compiled C.
+- **Repeated linear deletion (`list.remove(x)`) across $m$ deletions on a list of size $n$**:
+  - Scans on average $n/2$ elements per deletion, triggering $\Theta(m \cdot n)$ equality checks plus contiguous pointer shifting.
+- **Repeated list concatenation (`sum(chunks, [])`) across $k$ sublists totaling $M$ elements**:
+  - Allocates a brand-new list on every addition step, copying cumulative prefixes for $\Theta(k \cdot M)$ work instead of $\Theta(M)$.
+- **NumPy Scalar Boxing Penalty inside Python Scalar Loops**:
+  - Indexing a single element from a NumPy array inside a tight Python loop allocates a boxed scalar wrapper (`np.float64` / `np.int64`) on every lookup, routing subsequent arithmetic through NumPy's scalar ufunc dispatch—often **5×–10× slower than native Python `float`/`int`**.
+  - **General Remedies**: Either vectorize the entire calculation across whole arrays (bulk ufuncs), OR when element-wise scalar control flow is unavoidable, snapshot/convert read-only numeric arrays to native Python containers once per step (preserving identical IEEE-754 double values).
 
-## 3. Safe Refactoring Blueprints & Complexity Reduction
+## 3. General Complexity-Reduction Patterns
 
-| Anti-Pattern | Complexity | Safe Replacement | New Complexity |
+| Anti-Pattern | Complexity | General Replacement Strategy | New Complexity |
 | :--- | :---: | :--- | :---: |
-| `for x in batch: items.remove(x)` | $O(m \cdot n)$ | Build `drop_ids = {id(x) for x in batch}` and filter `[y for y in items if id(y) not in drop_ids]` | $O(m + n)$ |
-| `sum([sub for ...], [])` | $O(k \cdot M)$ | `[x for sub in chunks for x in sub]` or `out.extend(sub)` | $O(M)$ |
-| Frequent `bucket_list.remove(obj)` in time/key buckets | $O(L)$ per cancel | Store a `dict[unique_key, obj]` (Python 3.7+ `dict` preserves exact insertion order while offering $O(1)$ deletion via `pop`) | $O(1)$ |
-| Repeated `x in list_obj` membership tests | $O(n)$ | Convert static or step-invariant lookup collection to `set` / `frozenset` | $O(1)$ |
+| Repeated `container.remove(x)` in a batch of $m$ items | $O(m \cdot n)$ | Hash-indexed membership lookup (e.g., `set` of keys/identities) + single-pass sequence rebuild | $O(m + n)$ |
+| `sum(sublists, [])` flattening $k$ lists of total size $M$ | $O(k \cdot M)$ | Nested comprehension or `out.extend(sub)` | $O(M)$ |
+| Frequent deletion by key inside unsorted buckets | $O(L)$ per delete | Insertion-ordered `dict[key, item]` (Python 3.7+ guarantees deterministic insertion order with $O(1)$ `pop`) | $O(1)$ |
+| Repeated `x in list_obj` membership checks | $O(n)$ | Convert static or step-invariant lookup collection to `set` / `frozenset` | $O(1)$ |
 
-## 4. When This Optimization Fails (Failure Modes)
-- If $n < 15$ and $m = 1$, building a Python `set` has fixed hash-table overhead (~150 ns) that can exceed scanning 5 items in a tiny `list`. Always verify with profiling that $n$ and call frequency are large enough before introducing auxiliary sets.
-- If `id(x)` is used for filtering while objects may be recreated by value equality, use a stable domain identifier (e.g., `obj.unique_id` / `obj.order_id`) or verify object identity semantics.
+## 4. When Hash / Auxiliary Index Optimizations Backfire
+- For very small collections ($n < 15$ and $m = 1$), constructing a fresh hash table incurs fixed allocation and hashing overhead that can exceed scanning a tiny contiguous list. Always verify collection size and call frequency from profiler output before adding auxiliary structures.
+- When deduplicating or filtering by object identity (`id(x)`), ensure domain semantics guarantee object identity rather than value-based equality of freshly instantiated duplicates; otherwise key by a stable domain identifier.
 
 ## 5. Determinism Invariants
-- Single-pass list comprehension filtering (`[y for y in items if id(y) not in drop_ids]`) preserves the **exact relative order** of all surviving elements.
-- Never iterate over a `set` to emit logs, execute actions, or draw random numbers, because `set` iteration order depends on object memory addresses / hash randomization. Always iterate over the original ordered `list` or insertion-ordered `dict`.
+- A single-pass list comprehension preserves the **exact relative order** of all surviving elements.
+- Never iterate over an unordered `set` to emit simulation logs, schedule actions, or draw random numbers, because `set` iteration order depends on hash seeding and memory addresses. Always iterate over the original ordered `list`, `tuple`, or insertion-ordered `dict`.
 
 ## References
 
 - Python Software Foundation. *TimeComplexity — Official CPython Container Complexity Reference*. https://wiki.python.org/moin/TimeComplexity
 - Python Software Foundation. *Built-in Types (`list`, `set`, `dict` insertion-order guarantee since Python 3.7)*. https://docs.python.org/3/library/stdtypes.html
 - NumPy Developers. *Scalars — NumPy Scalar Types vs. Python Built-in Numerics*. https://numpy.org/doc/stable/reference/arrays.scalars.html
-

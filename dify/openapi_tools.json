@@ -3,12 +3,12 @@
   "info": {
     "title": "ABM-PerfAgent Deterministic Harness Tools",
     "version": "0.2.0",
-    "description": "Bounded multi-turn performance optimization tools for deterministic Multi-Agent Simulations (PAMS & Official Mesa SugarscapeG1mt). Enforces anti-cheat isolation, butterfly-effect determinism verification, seed-stratified paired benchmarking, and 5 hard termination rules."
+    "description": "Bounded multi-turn performance optimization tools for deterministic Multi-Agent Simulations (ABMs). Enforces anti-cheat isolation, process-separated butterfly-effect determinism verification, paired statistical benchmarking, real-time Layer-3 dynamic failure memory, and 5 hard termination rules."
   },
   "servers": [
     {
       "url": "https://REPLACE_WITH_YOUR_TUNNEL.trycloudflare.com",
-      "description": "Replace with your live cloudflared tunnel URL (or local Docker host URL)"
+      "description": "Replace with your live cloudflared tunnel URL (or local Docker / localhost URL)"
     }
   ],
   "paths": {
@@ -16,7 +16,7 @@
       "post": {
         "operationId": "onboard_abm",
         "summary": "Zero-boilerplate auto-onboarding of a new Python ABM repo/file/package",
-        "description": "Statically inspects any local Python ABM script/directory or installed package (e.g. 'mesa.examples.advanced.wolf_sheep'), auto-generates targets/<name>.yaml + Layer-2 RAG chunks with 0 lines of custom runner/verifier code, and verifies intrinsic repeatability + simulation-only profile.",
+        "description": "Statically inspects any allowed local Python ABM script/directory or installed package (e.g. 'mesa.examples.advanced.wolf_sheep'), auto-generates targets/<name>.yaml + Layer-2 RAG chunks with 0 lines of custom runner/verifier code, and verifies intrinsic repeatability + simulation-only profile in isolated subprocesses.",
         "requestBody": {
           "required": true,
           "content": {
@@ -27,7 +27,7 @@
                 "properties": {
                   "source": {
                     "type": "string",
-                    "description": "Path to local ABM .py file/directory OR installed dotted Python package (e.g. 'mesa.examples.advanced.wolf_sheep' or 'mesa.examples.basic.schelling')."
+                    "description": "Path to allowed local ABM .py file/directory OR installed dotted Python package (e.g. 'mesa.examples.advanced.wolf_sheep')."
                   },
                   "target_name": {
                     "type": "string",
@@ -37,6 +37,39 @@
                     "type": "integer",
                     "default": 50,
                     "description": "Simulation steps per run (default 50)."
+                  },
+                  "seeds": {
+                    "type": "array",
+                    "items": { "type": "integer" },
+                    "default": [42, 43, 44],
+                    "description": "Random seeds for paired benchmarking."
+                  },
+                  "repeats": {
+                    "type": "integer",
+                    "default": 3,
+                    "description": "Paired repeats per seed (default 3)."
+                  },
+                  "init_kwargs": {
+                    "type": "object",
+                    "description": "Optional constructor keyword arguments passed to the ABM model or scenario."
+                  },
+                  "entry_class": {
+                    "type": "string",
+                    "description": "Optional explicit Model class name override."
+                  },
+                  "scenario_class": {
+                    "type": "string",
+                    "description": "Optional explicit Scenario class name override."
+                  },
+                  "verify_repeatability": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Run two clean baseline subprocesses to confirm 100% intrinsic repeatability."
+                  },
+                  "overwrite": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Set true only to overwrite an existing onboarded target (default false)."
                   }
                 }
               }
@@ -53,8 +86,8 @@
     "/session/start": {
       "post": {
         "operationId": "start_session",
-        "summary": "Start a bounded ABM optimization session with hard termination rules",
-        "description": "ALWAYS call this FIRST. Initializes a session_id with hard circuit-breaker limits (max_attempts, max_consecutive_failures, target_speedup, amdahl_min_ceiling, anti-cheat stop).",
+        "summary": "Start a bounded ABM optimization session with hard termination rules and recent Layer-3 lessons",
+        "description": "ALWAYS call this FIRST. Initializes a session_id with hard circuit-breaker limits and returns recent_lessons from Layer-3 dynamic memory.",
         "requestBody": {
           "required": true,
           "content": {
@@ -65,7 +98,7 @@
                 "properties": {
                   "target": {
                     "type": "string",
-                    "description": "ABM target name (e.g. 'pams', 'mesa', 'wolf_sheep', or any target created by onboard_abm)."
+                    "description": "ABM target name (e.g. 'pams', 'mesa', 'wolf_sheep', 'schelling', or any target created by onboard_abm)."
                   },
                   "max_attempts": {
                     "type": "integer",
@@ -80,12 +113,12 @@
                   "target_speedup": {
                     "type": "number",
                     "default": 1.25,
-                    "description": "Target paired simulation speedup to trigger early STOP_GOAL_ACHIEVED (default 1.25)."
+                    "description": "Target paired simulation speedup (95% CI lower bound) to trigger early STOP_GOAL_ACHIEVED (default 1.25)."
                   },
                   "amdahl_min_ceiling": {
                     "type": "number",
                     "default": 1.05,
-                    "description": "Minimum Amdahl 4x ceiling required to proceed (default 1.05)."
+                    "description": "Minimum editable-cut Amdahl 4x ceiling required to proceed (default 1.05)."
                   }
                 }
               }
@@ -94,7 +127,7 @@
         },
         "responses": {
           "200": {
-            "description": "Session initialized with session_id, editable_paths, protected_paths, and termination status."
+            "description": "Session initialized with session_id, editable_paths, protected_paths, recent_lessons, and termination status."
           }
         }
       }
@@ -102,8 +135,8 @@
     "/profile": {
       "post": {
         "operationId": "profile_abm",
-        "summary": "Run simulation-only 4-phase ABM profiler and Amdahl ceiling check",
-        "description": "Profiles ONLY the simulation loop (zero import noise), breaks runtime into environment_state / agent_decision / scheduler_rng, computes Amdahl 4x & inf ceilings, returns a clean rag_query, and checks STOP_AMDAHL_CEILING.",
+        "summary": "Run simulation-only 4-phase ABM profiler, editable call-site attribution, and Amdahl ceiling check",
+        "description": "Profiles ONLY the simulation loop (zero import noise), attributes downstream callee time back to editable call-sites, computes editable-cut Amdahl ceilings, returns a clean rag_query, and checks STOP_AMDAHL_CEILING.",
         "requestBody": {
           "required": true,
           "content": {
@@ -114,16 +147,24 @@
                 "properties": {
                   "target": {
                     "type": "string",
-                    "description": "ABM target name (e.g. 'pams', 'mesa', or any auto-onboarded target)."
+                    "description": "ABM target name."
                   },
                   "session_id": {
                     "type": "string",
                     "description": "Active session_id returned by start_session."
                   },
+                  "candidate_id": {
+                    "type": "string",
+                    "description": "Optional active candidate_id to re-profile secondary bottlenecks."
+                  },
+                  "seed": {
+                    "type": "integer",
+                    "description": "Optional seed override."
+                  },
                   "top_k": {
                     "type": "integer",
-                    "default": 10,
-                    "description": "Number of top hotspot functions to return."
+                    "default": 12,
+                    "description": "Number of top hotspots and editable call-sites to return."
                   }
                 }
               }
@@ -132,7 +173,65 @@
         },
         "responses": {
           "200": {
-            "description": "ABM 4-phase profile, top hotspots, advisories, rag_query, and termination block."
+            "description": "ABM 4-phase profile, editable_hotspots, editable_amdahl ceilings, advisories, rag_query, and termination block."
+          }
+        }
+      }
+    },
+    "/read_source": {
+      "post": {
+        "operationId": "read_source",
+        "summary": "Read exact source code or AST symbol from editable files or read-only reference packages",
+        "description": "Inspect exact Python source without RAG chunk truncation. Supports reading a specific symbol ('ClassName' or 'ClassName.method') or line range from editable_paths or read-only reference files under benchmarks/ and vendor/.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["target", "path"],
+                "properties": {
+                  "target": { "type": "string", "description": "ABM target name." },
+                  "path": { "type": "string", "description": "Relative file path inside editable_paths, benchmarks/, or vendor/." },
+                  "symbol": { "type": "string", "description": "Optional exact symbol name ('ClassName' or 'ClassName.method')." },
+                  "start_line": { "type": "integer", "default": 1 },
+                  "end_line": { "type": "integer", "default": 200 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Exact source lines and line range metadata."
+          }
+        }
+      }
+    },
+    "/lessons": {
+      "get": {
+        "operationId": "query_lessons",
+        "summary": "Query real-time Layer-3 dynamic failure memory cards",
+        "description": "Reads local Layer-3 anti-pattern lesson cards written by /rollback in real time (zero upload lag) so subsequent attempts never repeat failed optimizations.",
+        "parameters": [
+          {
+            "name": "target",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Optional target name filter."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "default": 5 },
+            "description": "Maximum number of recent lesson cards to return."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of recent Layer-3 failure memory cards with root cause and rejected patch hunks."
           }
         }
       }
@@ -140,8 +239,8 @@
     "/apply_and_verify": {
       "post": {
         "operationId": "apply_and_verify",
-        "summary": "Apply AST symbol_edits in isolated sandbox and run step-by-step determinism gate",
-        "description": "Applies surgical AST method replacements (`symbol_edits`) inside an isolated copy without touching the main repo, enforces protected_paths anti-cheat lock, verifies step-by-step full state + PRNG equivalence, and updates hard termination counters.",
+        "summary": "Apply AST symbol_edits in isolated sandbox and run process-separated determinism gate",
+        "description": "Applies surgical AST replacements (`symbol_edits` supporting 'ClassName.method', 'ClassName', or action='add_method'/'add_import') inside an isolated copy with optional `base_candidate_id` incremental stacking, runs AST security & overlay integrity checks, executes process-isolated step-by-step determinism verification, and updates hard termination counters.",
         "requestBody": {
           "required": true,
           "content": {
@@ -152,11 +251,20 @@
                 "properties": {
                   "target": {
                     "type": "string",
-                    "description": "ABM target name (e.g. 'pams', 'mesa', or any auto-onboarded target)."
+                    "description": "ABM target name."
                   },
                   "session_id": {
                     "type": "string",
                     "description": "Active session_id from start_session."
+                  },
+                  "base_candidate_id": {
+                    "type": "string",
+                    "description": "Optional active verified candidate_id to stack incremental edits on top of."
+                  },
+                  "multi_seed": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "If true, verify determinism across ALL workload seeds instead of only seeds[0]."
                   },
                   "hypothesis": {
                     "type": "string",
@@ -164,23 +272,42 @@
                   },
                   "symbol_edits": {
                     "type": "array",
-                    "description": "List of AST function/method replacements. Preferred over raw diffs.",
+                    "description": "List of AST function/method/class edits. Preserves decorators automatically.",
                     "items": {
                       "type": "object",
                       "required": ["path", "symbol", "replacement"],
                       "properties": {
                         "path": {
                           "type": "string",
-                          "description": "Relative path inside editable_paths (e.g. benchmarks/pams_abm/adapter.py or benchmarks/mesa_abm/model.py)."
+                          "description": "Relative path inside editable_paths."
                         },
                         "symbol": {
                           "type": "string",
-                          "description": "Target symbol as 'ClassName.method_name' or 'func_name'."
+                          "description": "Target symbol as 'ClassName.method_name', 'ClassName', 'Outer.Inner.method', or 'func_name' (ignored for action='add_import')."
+                        },
+                        "action": {
+                          "type": "string",
+                          "enum": ["replace", "add_method", "add_import"],
+                          "default": "replace",
+                          "description": "AST edit action: replace existing symbol, append a new method to a class, or insert top-level import."
                         },
                         "replacement": {
                           "type": "string",
-                          "description": "Complete replacement Python def block (indentation auto-aligned by AST)."
+                          "description": "Complete replacement Python block (indentation auto-aligned by AST)."
                         }
+                      }
+                    }
+                  },
+                  "file_edits": {
+                    "type": "array",
+                    "description": "Optional exact search-and-replace edits.",
+                    "items": {
+                      "type": "object",
+                      "required": ["path", "target", "replacement"],
+                      "properties": {
+                        "path": { "type": "string" },
+                        "target": { "type": "string" },
+                        "replacement": { "type": "string" }
                       }
                     }
                   }
@@ -191,7 +318,7 @@
         },
         "responses": {
           "200": {
-            "description": "Verification verdict (passed, candidate_id, first_divergence_step, divergence_channel, divergence_detail, termination)."
+            "description": "Verification verdict (passed, candidate_id, first_divergence_step, divergence_channel, divergence_detail with ULP/coord diff, private_api_warnings, termination)."
           }
         }
       }
@@ -199,8 +326,8 @@
     "/benchmark": {
       "post": {
         "operationId": "run_benchmark",
-        "summary": "Run trace-free seed-stratified paired benchmark with Bootstrap 95% CI",
-        "description": "Call ONLY AFTER apply_and_verify returned passed=true. Runs alternating paired blocks per seed and returns speedup_sim, ci95_sim, should_accept, and termination status.",
+        "summary": "Run trace-free seed-stratified paired benchmark with rigorous 95% CI",
+        "description": "Call ONLY AFTER apply_and_verify returned passed=true (enforced server-side). Runs alternating paired blocks per seed, reports exact paired Student-t (n<6) or hierarchical bootstrap (n>=6) 95% CI, and updates termination status.",
         "requestBody": {
           "required": true,
           "content": {
@@ -211,11 +338,11 @@
                 "properties": {
                   "target": {
                     "type": "string",
-                    "description": "ABM target name (e.g. 'pams', 'mesa', or any auto-onboarded target)."
+                    "description": "ABM target name."
                   },
                   "candidate_id": {
                     "type": "string",
-                    "description": "Candidate ID returned by apply_and_verify."
+                    "description": "Verified candidate_id returned by apply_and_verify."
                   },
                   "session_id": {
                     "type": "string",
@@ -228,8 +355,8 @@
                   },
                   "repeats": {
                     "type": "integer",
-                    "default": 2,
-                    "description": "Paired repeats per seed (default 2-3)."
+                    "default": 3,
+                    "description": "Paired repeats per seed (default 3)."
                   }
                 }
               }
@@ -238,7 +365,7 @@
         },
         "responses": {
           "200": {
-            "description": "Paired benchmark statistics, 95% CI, should_accept boolean, and termination block."
+            "description": "Paired benchmark statistics, 95% CI, ci_method, should_accept boolean, and termination block."
           }
         }
       }
@@ -246,8 +373,8 @@
     "/accept": {
       "post": {
         "operationId": "accept_patch",
-        "summary": "Accept a verified fast candidate and record auditable ledger evidence",
-        "description": "Call ONLY when apply_and_verify passed=true AND run_benchmark should_accept=true. Logs ACCEPT to ledger.jsonl, cleans temp sandbox, and checks STOP_GOAL_ACHIEVED.",
+        "summary": "Accept a verified fast candidate, archive full patch artifact, and record auditable ledger evidence",
+        "description": "Server-enforced single source of truth: succeeds ONLY when apply_and_verify passed=true AND run_benchmark should_accept=true. Archives full untruncated .patch artifact, logs ACCEPT to ledger.jsonl, and checks STOP_GOAL_ACHIEVED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -272,7 +399,7 @@
         },
         "responses": {
           "200": {
-            "description": "Ledger ACCEPT record and updated termination block."
+            "description": "Ledger ACCEPT record with patch_artifact_path and updated termination block."
           }
         }
       }
@@ -281,7 +408,7 @@
       "post": {
         "operationId": "rollback_patch",
         "summary": "Rollback a failed/regressed candidate and emit a Layer-3 dynamic memory lesson card",
-        "description": "Call whenever apply_and_verify failed OR run_benchmark should_accept=false. Deletes sandbox, writes REJECT entry to ledger.jsonl, generates a reusable anti-pattern markdown lesson card, and returns termination status.",
+        "description": "Call whenever apply_and_verify failed OR run_benchmark should_accept=false. Deletes sandbox, writes REJECT entry + full patch artifact to ledger.jsonl, generates a reusable Layer-3 lesson card (immediately queryable via query_lessons), and returns termination status.",
         "requestBody": {
           "required": true,
           "content": {

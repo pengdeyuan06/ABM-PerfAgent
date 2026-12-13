@@ -1,22 +1,25 @@
 # Dify Cloud (`cloud.dify.ai`) 零基础 5 分钟上手指南
 
-本指南带你用 **免费 Dify Cloud + Google AI Studio 免费额度 (`gemini-2.5-flash`)** 把整个 **ABM-PerfAgent** 跑通；等联调彻底跑顺后，最后一步只需把 LLM 节点一键切到强模型（如 `gemini-2.5-pro`）即可产出最高质量最终结果。
+> **架构定位说明**：Dify Cloud + Cloudflare Tunnel 仅作为**零门槛可视化编排控制面**，便于开源社区与课堂演示 5 分钟复现；核心确定性引擎（`perfagent/`）100% 本地独立运行，内网或生产环境可直接切换本地 Docker Dify、LangGraph 或封装为本地 stdio MCP Server，无需公网隧道。
 
 ---
 
-## 第 1 步：启动本地 ABM-PerfAgent 工具服务（2 条命令）
+## 第 1 步：启动本地 ABM-PerfAgent 确定性引擎（2 条命令）
 
-打开 **终端 1**（PowerShell），启动本地 FastAPI 确定性引擎（8000 端口）：
+打开 **终端 1**（PowerShell），启动本地 FastAPI 确定性引擎（8000 端口；**公网暴露前强烈建议替换为高熵密钥**，并可设置 `$env:PERFAGENT_STRICT_AUTH = "1"` 启用强鉴权检查）：
 
 ```powershell
-cd "C:\Users\pengdeyuan\Desktop\大学\大二\计组\project\agent"
-$env:PERFAGENT_API_KEY = "perfagent-dev-key"
+cd "<你的 ABM-PerfAgent 仓库目录>"
+$env:PERFAGENT_API_KEY = "replace-with-your-strong-random-key"
+$env:PERFAGENT_STRICT_AUTH = "1"
 .\.venv\Scripts\python.exe -m uvicorn perfagent.server:app --host 127.0.0.1 --port 8000
 ```
 
-验证本机就绪：浏览器打开 `http://127.0.0.1:8000/health`，看到 `"status": "ok"` 和 `["mesa", "pams"]` 即可。
+> 可选：若希望每次 `/rollback` 生成的 Layer-3 失败记忆卡**同时自动同步到 Dify Cloud 知识库**，可额外配置 `$env:DIFY_DATASET_API_KEY` 与 `$env:DIFY_DATASET_ID`；即使不配置，Agent 也可通过 `start_session` 自动注入的 `recent_lessons` 与 `query_lessons` 工具实现 **0 延迟本地实时闭环**。
 
-打开 **终端 2**（PowerShell），用 Cloudflare 免费临时隧道把它暴露给云端 Dify（无需注册账号，演示完按 `Ctrl+C` 即销毁）：
+验证本机就绪：浏览器打开 `http://127.0.0.1:8000/health`，看到 `"status": "ok"` 与可用靶场列表即可。
+
+打开 **终端 2**（PowerShell），用 Cloudflare 临时隧道将本地端口暴露给云端 Dify（演示完按 `Ctrl+C` 即销毁）：
 
 ```powershell
 # 如果尚未安装 cloudflared，先跑一次：winget install Cloudflare.cloudflared
@@ -27,91 +30,57 @@ cloudflared tunnel --url http://127.0.0.1:8000
 
 ---
 
-## 第 2 步：在 `cloud.dify.ai` 配置 Gemini AI Studio 免费模型（2 分钟）
+## 第 2 步：在 `cloud.dify.ai` 配置模型供应商（2 分钟）
 
 1. 登录 `https://cloud.dify.ai`。
 2. 点右上角头像 → **设置（Settings）→ 模型供应商（Model Provider）**。
-3. 找到 **Google**（Gemini）插件 → 点安装并粘贴你的 **Google AI Studio API Key**。
-4. 在「系统模型设置」里：
-   - **推理模型**：联调阶段选 `gemini-2.5-flash`（免费额度大方、速度快）；**最后出正式报告和演示截图时切到 `gemini-2.5-pro`**！
-   - **Embedding 模型**：选择 Google 自带的 Embedding 模型（如 `text-embedding-004` / `gemini-embedding-001`）。
+3. 安装 **Google**（Gemini）插件并粘贴你的 **Google AI Studio API Key**。
+4. 推荐模型选择策略：
+   - **免费联调 / 轻模型对照**：Flash 系列（如实测中的 `Gemini 3.5 Flash` 或 `gemini-2.5-flash`）；
+   - **高质量正式出数**：强推理模型（如实测中的 `Gemini 4 Neon` 或 `gemini-2.5-pro`）；
+   - **Embedding 模型**：Google 官方 Embedding 模型（如 `gemini-embedding-001`）。
 
 ---
 
-## 第 3 步：上传「三层不作弊 ABM RAG 知识库」（2 分钟）
+## 第 3 步：上传「三层零泄题 ABM RAG 知识库」（2 分钟）
 
 1. 点顶部 **知识库（Knowledge）→ 创建知识库**，命名为 `ABM-PerfAgent-KB`。
-2. **一次性批量上传** `knowledge_base/` 下的 Markdown 文件（总共 11 个文件，远低于免费版 50 份上限，避免频繁单传触发频控）：
-   - `knowledge_base/01_general_perf_docs/` 全部 **8 篇深度性能工程分析文档**（剖析症状 → 定量成本/拐点模型 → 负优化边界 → 安全重构模式 → 确定性不变量，**零剧透**）；
-   - `knowledge_base/02_repo_code_chunks/pams_code_chunks.md` 与 `mesa_code_chunks.md`（AST 自动切片的真实官方源码）；
-   - `knowledge_base/03_dynamic_memory/README.md`（以及后续 `/rollback` 自动生成的失败教训卡）。
-3. 切块设置选「高质量索引（High Quality）+ 混合检索（Hybrid Search）」，分段标识符按 `## ` 或默认 600–800 tokens，点「保存并处理」等索引变为「可用」。
+2. **批量上传** `knowledge_base/` 下的 Markdown 文件：
+   - `knowledge_base/01_general_perf_docs/` 全部 **8 篇纯通用性能工程分析文档**（经词法与概念级零泄题审计，不含任何具体靶场或框架私有符号）；
+   - （可选）`knowledge_base/02_repo_code_chunks/` 下的 AST 源码切片（现已按 `## Symbol:` 对齐切块并保留 import / 父类 / 装饰器；Agent 模式亦可直接调用 `read_source` 工具精确读取任意符号）；
+   - `knowledge_base/03_dynamic_memory/README.md` 与历史教训卡（新生成的卡片已由 `start_session` + `query_lessons` 工具实时闭合，无需手工重复上传）。
+3. 切块设置选「高质量索引（High Quality）+ 混合检索（Hybrid Search）」，分段标识符按 `## `，点「保存并处理」等待索引可用。
 
 ---
 
-## 第 4 步：在 Dify 搭建 / 导入工作流（Workflow）
+## 方式一（强烈推荐！）：Dify **Agent 自主多轮闭环模式**（9 大标准化工具 + 5 大硬熔断）
 
-你可以直接点 **工作室（Studio）→ 导入 DSL 文件**，选择 `dify/abm_perfagent_workflow.yml`（如遇 Dify 云端版本字段微调，也可按下面 9 个节点 3 分钟手动连完，反而更熟！）：
-
-1. **开始（Start）** — 输入变量：
-   - `target`（下拉选项：`pams` / `mesa`）
-   - `goal`（默认：`在不破坏逐仿真步确定性与PRNG状态的前提下压缩运行耗时`）
-   - `harness_url`（填入终端 2 生成的 `https://xxxx.trycloudflare.com`）
-2. **HTTP 请求 1（`http_profile`）**：
-   - `POST {{#start.harness_url#}}/profile`
-   - Header: `X-API-Key: perfagent-dev-key`，`Content-Type: application/json`
-   - Body (JSON): `{"target": "{{#start.target#}}", "top_k": 10}`
-3. **知识检索（`rag_retrieve`）**：
-   - 查询变量：`{{#http_profile.body#}}`
-   - 绑定知识库：`ABM-PerfAgent-KB`，Top-K = `5`
-4. **LLM 1（`llm_diagnose` — 诊断与 Amdahl 规划）**：
-   - 模型：调试用 `gemini-2.5-flash`（正式出结果换 `gemini-2.5-pro`）
-   - 粘贴 `dify/prompts.md` 中的 **Prompt 1**
-5. **条件分支 1（Amdahl 门卫）**：
-   - 如果 `llm_diagnose.text` 包含 `"should_optimize": true` → 继续；否则直接结束并输出“无需盲目优化”的 Amdahl 报告。
-6. **LLM 2（`llm_patch` — 最小补丁生成器）**：
-   - 粘贴 `dify/prompts.md` 中的 **Prompt 2**，直接输出符合 `/apply_and_verify` 格式的 JSON。
-7. **HTTP 请求 2（`http_verify` — 隔离沙盒 + 蝴蝶效应门禁）**：
-   - `POST {{#start.harness_url#}}/apply_and_verify`
-   - Header: `X-API-Key: perfagent-dev-key`，`Content-Type: application/json`
-   - Body (raw): `{{#llm_patch.text#}}`
-8. **条件分支 2（蝴蝶效应红绿灯）**：
-   - 如果 `http_verify.body` 包含 `"passed": true` → 调用 **HTTP 请求 3（`POST /benchmark` 配对测速）** → 再按 `"should_accept": true` 分别走 **HTTP `/accept`**（绿灯）或 **HTTP `/rollback`**（红灯负优化）；
-   - 如果 `"passed": false` → 直接走 **HTTP `/rollback`**（红灯确定性失败，自动生成 Layer-3 失败教训卡）！
-9. **LLM 3（`llm_report` — 审计战报与反思）**：
-   - 粘贴 `dify/prompts.md` 中的 **Prompt 3**，输出最终带真实数字、置信区间与 PR 说明的 Markdown 报告！
-
----
-
-## 第 5 步：免费联调 → 强模型出最终结果（推荐节奏）
-
-1. **免费联调阶段（`gemini-2.5-flash`）**：
-   - 先用 `target = mesa` 和 `target = pams` 各跑通 1 次，确认 Dify 的 3 个 HTTP 节点、RAG 召回、IF/ELSE 红绿灯全部畅通；
-2. **正式采数与炫技阶段（一键切换强模型 `gemini-2.5-pro`）**：
-   - 把 `llm_diagnose` 和 `llm_patch` 切到强模型，依次跑出 4 组完整实验记录和截图用于 PPT 汇报：
-     - **实验 1（PAMS 深度靶场）**：发现 95.0% 环境热点 → 增量堆 + 过期单 $O(m \cdot n) \to O(n)$ → 100% 确定性通过（4.91×，Gemini 4 Neon 1 轮触发 `STOP_GOAL_ACHIEVED`）+ 跨种子多进程 `sweep.py`；
-     - **实验 2（官方 Mesa 3.5.4 `SugarscapeG1mt` 泛化靶场）**：**不改一行工作流代码**，只把 `target` 从 `pams` 切到 `mesa` → 自动发现 `Trader.move` / `PropertyLayer` 标量装箱热点 → 100% 确定性通过（1.41×，真实抓出 1-ULP 浮点漂移 & 网格层漂移并自动回滚自纠）；
-     - **实验 3（零样板自动接入 `onboard_abm`）**：一句自然语言零代码接入未见过的 `mesa.examples.basic.schelling`（2.01×，1 轮通关）或 `mesa.examples.advanced.wolf_sheep`（1.31×）；
-     - **实验 4（Prompt + RAG + 模型对比 & 红灯拦截）**：对比轻模型（3.5 Flash）vs 强模型（Gemini 4 Neon），展示自动走红灯回滚并生成 Layer-3 失败记忆卡！
-
----
-
-## 方式二（强烈推荐展示！）：Dify **Agent 自主多轮循环模式**（带 5 大硬终止条件）
-
-相比上面的单轮固定流程图（Workflow），**Agent 模式**能让 Gemini 自主决定调用哪个工具、报错后自动反思并自我修复再试第 2 轮，同时被后端熔断器严格锁死在 **5 大终止条件** 内（绝不死循环、绝不烧爆额度）：
+相比固定流程图，**Agent 模式**能让模型自主规划、实时读取源码与 Layer-3 教训、失败后定位 1-ULP / 坐标级反例并自纠，同时被后端状态机严格锁死在 **5 大硬终止条件** 内：
 
 1. **导入自定义工具（2 分钟）**：
    - 点顶部 **工具（Tools）→ 自定义（Custom）→ 创建自定义工具**，命名为 `ABM-PerfAgent-Tools`；
-   - 打开本地 [dify/openapi_tools.json](openapi_tools.json)，把第 9 行的 `https://REPLACE_WITH_YOUR_TUNNEL.trycloudflare.com` 换成你终端 2 跑出来的真实 `cloudflared` 地址，全文复制粘贴进 Schema 框；
-   - 鉴权方式选 **API Key → 自定义 Header**，Header 名填 `X-API-Key`，值填 `perfagent-dev-key`，点保存（立刻看到 7 个工具：`onboard_abm`、`start_session`、`profile_abm`、`apply_and_verify`、`run_benchmark`、`accept_patch`、`rollback_patch`）。
+   - 打开本地 [dify/openapi_tools.json](openapi_tools.json)，将第 10 行的 `https://REPLACE_WITH_YOUR_TUNNEL.trycloudflare.com` 替换为你的真实 `cloudflared` 地址，全文复制粘贴进 Schema 框；
+   - 鉴权方式选 **API Key → 自定义 Header**，Header 名填 `X-API-Key`，值填你的 `PERFAGENT_API_KEY`，点保存（立刻看到 **9 个标准化工具**：`onboard_abm`、`start_session`、`profile_abm`、`read_source`、`query_lessons`、`apply_and_verify`、`run_benchmark`、`accept_patch`、`rollback_patch`）。
 2. **创建 Agent 应用（1 分钟）**：
    - 点 **工作室 → 创建空白应用 → Agent**，命名为 `ABM-PerfAgent (Autonomous Loop)`；
-   - **提示词**：复制 [dify/agent_system_prompt.md](agent_system_prompt.md) 里的英文 System Prompt；
+   - **提示词**：复制 [dify/agent_system_prompt.md](agent_system_prompt.md) 中的英文 System Prompt；
    - **知识库**：添加 `ABM-PerfAgent-KB`；
-   - **工具**：勾选全部 7 个 `ABM-PerfAgent-Tools`；
-   - **右上角 Agent 设置**：策略选 **`Function Calling`**，**最大迭代次数设为 `15`**（与后端 5 大硬终止条件形成双层保险！）；
-   - **模型**：联调用免费 Flash（如 `gemini-3.5-flash` / `gemini-2.5-flash`），最终出汇报数据与截图时一键切强模型（如 `gemini-4-neon` 思考档位设 `medium` 或 `gemini-2.5-pro`）。
-3. **测试指令示例**：
-   - 金融 ABM 靶场：`请优化 target="pams"，严格保证逐交易步与PRNG确定性，目标加速至少 2.0x，最多尝试 3 轮，连续失败 2 次自动停止。`
-   - 官方 Mesa 靶场：`请优化 target="mesa"（官方 SugarscapeG1mt），严格保证50步全部交易与双随机流零漂移，目标加速至少 1.25x，最多尝试 3 轮。`
-   - 零样板一键接入 + 优化新仓库：`请先调用 onboard_abm 一键接入 source="mesa.examples.basic.schelling"，target_name="schelling"，steps=60；确认 repeatability_check 通过后，立即优化 target="schelling"，目标加速至少 1.20x，最多尝试 3 轮，连续失败 2 次自动停止。`
+   - **工具**：勾选全部 **9 个** `ABM-PerfAgent-Tools`；
+   - **右上角 Agent 设置**：策略选 **`Function Calling`**，**最大迭代次数设为 `15`**（与后端 5 大硬终止条件形成双层保险）。
+3. **推荐实测指令（与 README 净化 RAG 盲测口径完全一致；在线联调用轻负载防 Cloudflare 100s 超时，本地高负载终审可运行 `scripts/run_formal_benchmark.py`）**：
+   - **金融市场 `pams`**（净化 RAG 盲测：在线 36 步强模型 `4.89×` / Flash `4.92×`；本地 72 步高负载终审强模型 **`8.57×`** / Flash **`7.92×`** vs CoreOrder 单点 `3.02×`）：
+     `请优化 target="pams"，严格保证逐交易步与 PRNG 确定性，目标加速 3.5x，最多尝试 3 轮，连续失败 2 次自动停止。补丁需保持参数通用，最终调用 accept_patch(promote_to_workspace=false) 归档。`
+   - **空间经济 `mesa`**（净化 RAG 盲测：在线 50 步强模型 `2.45×`；本地 350 步高负载终审 **`2.48×`**，0 私有 API 警告）：
+     `请优化 target="mesa"（官方 SugarscapeG1mt），严格保证全部交易、网格、DataCollector 与双随机流零漂移，目标加速 2.5x，最多尝试 3 轮，连续失败 2 次自动停止。补丁需保持参数通用，最终调用 accept_patch(promote_to_workspace=false) 归档。`
+   - **零样板生态学 `wolf_sheep`**（0 行代码接入；在线 80 步强模型 `2.02×`；本地 80×80 / 120 步高负载终审 **`1.73×`**，0 灭绝，0 私有 API 警告）：
+     `请优化已自动接入的 target="wolf_sheep"，严格保证全状态、DataCollector 与双随机流 100% 一致，目标加速 2.5x，最多尝试 3 轮，连续失败 2 次自动停止。补丁需保持参数通用，最终调用 accept_patch(promote_to_workspace=false) 归档。`
+   - **零样板社会学 `schelling`**（0 行代码接入；在线 60×60 满 60 步强模型 `1.77×`；本地 100×100 满 60 步高负载终审 **`1.88×`**，0 私有 API 警告）：
+     `请优化已自动接入的 target="schelling"，严格保证全状态、DataCollector（含 agent_reporters）与双随机流 100% 一致，目标加速 2.5x，最多尝试 3 轮，连续失败 2 次自动停止。补丁需保持参数通用，最终调用 accept_patch(promote_to_workspace=false) 归档。`
+
+---
+
+## 方式二：Dify 固定工作流模式（单轮受控流水线 DSL）
+
+适合需要固定节点可视化审阅的演示场景：直接点 **工作室（Studio）→ 导入 DSL 文件**，选择 [dify/abm_perfagent_workflow.yml](abm_perfagent_workflow.yml)，在环境变量中填入 `HARNESS_URL` 与 `HARNESS_API_KEY`，并在第 3 步知识检索节点绑定 `ABM-PerfAgent-KB` 即可运行。
+
+> **技术细节**：新版 Workflow DSL 已接入 `/session/start`（同步注入 Layer-3 历史教训）、向下游透传 `editable_sources` 与 `hypothesis`，并在所有 IF/ELSE 分支前增加 Python `json.loads()` 严格布尔解析节点，彻底免疫 FastAPI 紧凑 JSON（`{"passed":true}` 无空格）导致的字符串匹配失效问题。

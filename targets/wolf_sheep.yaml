@@ -35,7 +35,6 @@ abm_phases:
   - move
   - regrow
   - spawn_offspring
-  - step
   - trade
   - update
   - agents.py
@@ -87,7 +86,8 @@ workload:
   seeds:
   - 42
   - 43
-  repeats: 2
+  - 44
+  repeats: 3
   timeout_s: 60
 verify:
   cmd:

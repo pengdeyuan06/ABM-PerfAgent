@@ -1,8 +1,8 @@
 """AST-based Repository Code Chunker for Layer-2 ABM Code RAG.
 
-Slices PAMS and Mesa target source files into clean, self-contained Markdown
-sections categorized by ABM architectural layer (Agent / Environment / Scheduler)
-so Dify RAG retrieves exact source context without leaking optimization answers.
+Slices target source files into self-contained `## Symbol:` chunks preserving top-level
+imports, class inheritance (`ClassName(BaseClass)`), and decorators so Dify chunking
+by `## ` never truncates methods or drops class context.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ TARGETS_TO_CHUNK = {
         "files": [
             ("Environment (Editable Adapter)", "benchmarks/pams_abm/adapter.py"),
             ("Environment (Upstream OrderBook - Read-Only Reference)", "vendor/pams/pams/order_book.py"),
+            ("Environment (Upstream Market - Read-Only Reference)", "vendor/pams/pams/market.py"),
             ("Agent Decision (Upstream FCNAgent - Read-Only Reference)", "vendor/pams/pams/agents/fcn_agent.py"),
         ],
     },
@@ -31,32 +32,53 @@ TARGETS_TO_CHUNK = {
 }
 
 
+def _base_names(cls_node: ast.ClassDef) -> list[str]:
+    names: list[str] = []
+    for base in cls_node.bases:
+        if isinstance(base, ast.Name):
+            names.append(base.id)
+        elif isinstance(base, ast.Attribute):
+            names.append(base.attr)
+    return names
+
+
 def chunk_python_file(label: str, rel_path: str) -> list[str]:
     full_path = REPO_ROOT / rel_path
+    if not full_path.is_file():
+        return []
     src = full_path.read_text(encoding="utf-8")
     lines = src.splitlines()
     tree = ast.parse(src, filename=rel_path)
 
-    chunks: list[str] = [
-        f"## File: `{rel_path}` ({label})\n",
+    import_lines = [
+        "\n".join(lines[n.lineno - 1 : n.end_lineno])
+        for n in tree.body
+        if isinstance(n, (ast.Import, ast.ImportFrom))
     ]
+    imports_header = "\n".join(import_lines)
+
+    chunks: list[str] = []
     for node in tree.body:
         if isinstance(node, ast.ClassDef):
-            chunks.append(
-                f"### Class `{node.name}` (`{rel_path}:{node.lineno}-{node.end_lineno}`)\n"
-            )
+            bases = ", ".join(_base_names(node)) or "object"
             for item in node.body:
                 if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    snippet = "\n".join(lines[item.lineno - 1 : item.end_lineno])
+                    start = min([item.lineno] + [d.lineno for d in item.decorator_list]) - 1
+                    snippet = "\n".join(lines[start : item.end_lineno])
+                    header_imports = f"# Module imports:\n{imports_header}\n\n" if imports_header else ""
                     chunks.append(
-                        f"#### Method `{node.name}.{item.name}` (`{rel_path}:{item.lineno}-{item.end_lineno}`)\n"
-                        f"```python\n{snippet}\n```\n"
+                        f"## Symbol: `{node.name}.{item.name}` (`{rel_path}:{start + 1}-{item.end_lineno}`)\n"
+                        f"- **Layer**: {label} | **Class**: `{node.name}({bases})`\n"
+                        f"```python\n{header_imports}{snippet}\n```\n"
                     )
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            snippet = "\n".join(lines[node.lineno - 1 : node.end_lineno])
+            start = min([node.lineno] + [d.lineno for d in node.decorator_list]) - 1
+            snippet = "\n".join(lines[start : node.end_lineno])
+            header_imports = f"# Module imports:\n{imports_header}\n\n" if imports_header else ""
             chunks.append(
-                f"### Function `{node.name}` (`{rel_path}:{node.lineno}-{node.end_lineno}`)\n"
-                f"```python\n{snippet}\n```\n"
+                f"## Symbol: `{node.name}` (`{rel_path}:{start + 1}-{node.end_lineno}`)\n"
+                f"- **Layer**: {label} | **Top-level function**\n"
+                f"```python\n{header_imports}{snippet}\n```\n"
             )
     return chunks
 

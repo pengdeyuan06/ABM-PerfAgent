@@ -1,30 +1,28 @@
 # Performance Analysis 06: Cache Spatial Locality, AoS vs. SoA & SIMD Auto-Vectorization Reality Check
 
 ## 1. Cache Line Geometry & Data Alignment Theory
-Modern x86/ARM CPUs fetch memory from DRAM/L3/L2 into L1d cache in **64-byte cache lines** (holding 8 IEEE 754 `double` values at 8-byte natural alignment):
-- **AoS (Array of Structures)**: Each agent/entity record stores all fields contiguously (e.g., 112 B stride). Reading the same field across 8 consecutive entities touches **8 separate cache lines** (low spatial locality for single-column scans).
-- **SoA (Structure of Arrays)**: Each field resides in its own contiguous array (8 B stride). Reading 8 aligned values of one field touches only **1 cache line**, theoretically enabling **SIMD vector instructions** (AVX2/AVX-512/NEON) to process 2–8 entities per instruction (data-level parallelism).
+Modern x86/ARM processors fetch memory into L1d cache in **64-byte cache lines** (holding 8 IEEE-754 `double` values at natural 8-byte alignment):
+- **AoS (Array of Structures)**: All fields of one entity reside contiguously in one struct. Scanning a single field across 8 consecutive entities touches up to **8 separate cache lines** when struct stride exceeds 64 bytes (lower spatial locality for single-column sweeps).
+- **SoA (Structure of Arrays)**: Each field resides in its own contiguous typed array (8-byte stride for `double`). Reading 8 aligned values of one field touches only **1 cache line**, theoretically enabling **SIMD vector instructions** (AVX2/AVX-512/NEON) to process multiple entities per instruction.
 
-## 2. Why SoA Frequently Fails to Deliver Speedup in Real Simulations
-End-to-end benchmarks often measure **0.97×–1.00×** (no gain or slight regression) when switching a simulation kernel from AoS to SoA. Always diagnose the following three root causes using compiler optimization reports (`-fopt-info-vec-missed`) and disassembly (`objdump -d`):
+## 2. Why SoA Conversions Frequently Fail to Deliver Net Speedup
+Switching a simulation kernel from AoS to SoA often yields negligible gain or slight regression unless the entire execution path actually vectorizes. Always verify with compiler vectorization diagnostics (`-fopt-info-vec-missed` / `-Rpass-missed=loop-vectorize`) and disassembly:
 
-1. **External Scalar Math Library Calls Block Auto-Vectorization**:
-   - Formulas using `log()`, `exp()`, `pow()`, or `sqrt()` with errno checks compile into external PLT calls (`call <log@plt>`, `call <exp@plt>`).
-   - Because the compiler cannot inline or widen an opaque scalar library call across SIMD lanes without a vector math library (`libmvec`, `SLEEF`, `xsimd`), it **aborts cross-record auto-vectorization** and falls back to scalar execution!
-2. **Control Dependence from Conditional Branches**:
-   - `if/else` branches inside the per-agent loop (e.g., regime switches, margin modes, early returns) introduce control hazards that inhibit SIMD predication unless explicitly converted to branchless masked operations.
-3. **Multi-Field Scalar Dilution**:
-   - Once forced into scalar per-record execution, computing one agent's decision reads 8–12 distinct fields simultaneously. Under SoA, those fields sit in 8–12 separate arrays (putting pressure on hardware stream prefetchers and L1 cache sets), whereas under AoS all fields of the current agent live together in 1–2 cache lines!
+1. **Opaque Scalar Math Library Calls Block Auto-Vectorization**:
+   - Transcendental functions (`log`, `exp`, `pow`) with standard errno/IEEE semantics compile to external scalar library calls when no vector math library (`libmvec`, `SLEEF`, `xsimd`) is linked, forcing the compiler to **abort SIMD auto-vectorization** and fall back to scalar per-entity loops.
+2. **Control Dependence from Data-Dependent Branches**:
+   - Complex `if/else` branches inside per-entity loops inhibit SIMD predication unless transformed into branchless masked arithmetic.
+3. **Multi-Field Scalar Locality Loss**:
+   - When execution falls back to scalar per-entity mode, computing one entity's update reads many distinct fields at once. Under SoA, those fields sit across many separate arrays (increasing stream-prefetcher and cache-set pressure), whereas AoS keeps one entity's working fields packed into 1–2 adjacent cache lines.
 
 ## 3. Practical Engineering Rule
-- **Do NOT blindly rewrite AoS → SoA expecting automatic SIMD**.
-- Only adopt SoA when:
-  1. The kernel accounts for a large Amdahl fraction ($p > 25\%$); AND
-  2. You confirm via compiler vectorization reports or disassembly that vector instructions (`vaddpd`, `vmulpd`, `fmla`) are actually emitted (using vector math libraries if `log`/`exp` are present), OR that a pure single-column sweep dominates memory bandwidth.
+- Do not blindly rewrite AoS $\to$ SoA assuming automatic SIMD acceleration.
+- Adopt SoA only when:
+  1. The numeric kernel dominates total runtime ($p > 25\%$); AND
+  2. Compiler vectorization reports / disassembly confirm actual SIMD instruction emission (or profiling confirms a bandwidth-bound single-column sweep).
 
 ## References
 
 - Gruber, B. M., Amadio, G., Blomer, J., Matthes, A., Widera, R., & Bussmann, M. (2023). *LLAMA: The Low-Level Abstraction for Memory Access*. Software: Practice and Experience, 53(1), 115–141. DOI: `10.1002/spe.3077`.
 - GNU Project. *GCC Auto-Vectorization & Diagnostic Flags (`-fopt-info-vec-missed`)*. https://gcc.gnu.org/projects/tree-ssa/vectorization.html
 - Drepper, U. (2007). *What Every Programmer Should Know About Memory*. Red Hat, Inc.
-

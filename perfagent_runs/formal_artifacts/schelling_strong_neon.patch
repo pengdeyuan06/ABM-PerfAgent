@@ -1,0 +1,254 @@
+--- a/benchmarks/onboarded_schelling/agents.py
++++ b/benchmarks/onboarded_schelling/agents.py
+@@ -44,4 +44,4 @@
+     def step(self) -> None:
+         # Move if unhappy
+         if not self.happy:
+-            self.cell = self.model.grid.select_random_empty_cell()
++            self.model.move_unhappy_agent(self)
+--- a/benchmarks/onboarded_schelling/model.py
++++ b/benchmarks/onboarded_schelling/model.py
+@@ -51,22 +51,17 @@
+ 
+         # Track happiness
+         self.happy = 0
++        self._fast_enabled = False
++        self._fast_pop = 0
++        self._minority_pct = 0
+ 
+         # Set up data collection
+         self.datacollector = DataCollector(
+             model_reporters={
+                 "happy": "happy",
+-                "pct_happy": lambda m: (
+-                    (m.happy / len(m.agents)) * 100 if len(m.agents) > 0 else 0
+-                ),
++                "pct_happy": lambda m: m.report_pct_happy(),
+                 "population": lambda m: len(m.agents),
+-                "minority_pct": lambda m: (
+-                    sum(1 for agent in m.agents if agent.type == 1)
+-                    / len(m.agents)
+-                    * 100
+-                    if len(m.agents) > 0
+-                    else 0
+-                ),
++                "minority_pct": lambda m: m.report_minority_pct(),
+             },
+             agent_reporters={"agent_type": "type"},
+         )
+@@ -83,14 +78,209 @@
+                     radius=scenario.radius,
+                 )
+ 
++        # Build incremental spatial neighbor index and threshold lookup table
++        self._init_fast_state(scenario)
++
+         # Collect initial state
+-        self.agents.do("assign_state")
++        if not self._fast_enabled:
++            self.agents.do("assign_state")
+         self.datacollector.collect(self)
++
++    def report_pct_happy(self):
++        pop = len(self.agents)
++        return (self.happy / pop) * 100 if pop > 0 else 0
++
++    def report_minority_pct(self):
++        pop = len(self.agents)
++        if self._fast_enabled and pop == self._fast_pop:
++            return self._minority_pct
++        if pop > 0:
++            return sum(1 for agent in self.agents if agent.type == 1) / pop * 100
++        return 0
++
++    def _init_fast_state(self, scenario):
++        agent_objs = list(self.agents)
++        pop = len(agent_objs)
++        homophily = scenario.homophily
++        r = scenario.radius
++
++        for ag in agent_objs:
++            if ag.homophily != homophily or ag.radius != r or ag.type not in (0, 1):
++                self._fast_enabled = False
++                return
++
++        all_cells = list(self.grid.all_cells)
++        num_cells = len(all_cells)
++        cell_to_id = {cell: idx for idx, cell in enumerate(all_cells)}
++        coord_to_id = {cell.coordinate: idx for idx, cell in enumerate(all_cells)}
++
++        w, h = self.grid.dimensions
++        torus = getattr(self.grid, "torus", False)
++
++        nbr_ids = [() for _ in range(num_cells)]
++        if r > 0:
++            if not torus:
++                w_last = w - 1
++                h_last = h - 1
++                for cid, cell in enumerate(all_cells):
++                    cx, cy = cell.coordinate
++                    x0 = cx - r if cx > r else 0
++                    x1 = cx + r if cx + r < w_last else w_last
++                    y0 = cy - r if cy > r else 0
++                    y1 = cy + r if cy + r < h_last else h_last
++                    nbs = []
++                    for nx in range(x0, x1 + 1):
++                        for ny in range(y0, y1 + 1):
++                            if nx != cx or ny != cy:
++                                nbs.append(coord_to_id[(nx, ny)])
++                    nbr_ids[cid] = tuple(nbs)
++            else:
++                for cid, cell in enumerate(all_cells):
++                    cx, cy = cell.coordinate
++                    seen = {}
++                    for dx in range(-r, r + 1):
++                        nx = (cx + dx) % w
++                        for dy in range(-r, r + 1):
++                            ny = (cy + dy) % h
++                            if nx != cx or ny != cy:
++                                seen[coord_to_id[(nx, ny)]] = None
++                    nbr_ids[cid] = tuple(seen)
++
++        max_deg = max((len(nbs) for nbs in nbr_ids), default=0)
++        req_sim_list = []
++        for oth in range(max_deg + 1):
++            needed = max_deg + 1
++            for sim in range(max_deg - oth + 1):
++                valid = sim + oth
++                frac = (sim / valid) if valid > 0 else 0.0
++                if not (frac < homophily):
++                    needed = sim
++                    break
++            req_sim_list.append(needed)
++        req_sim = tuple(req_sim_list)
++
++        cnt0 = [0] * num_cells
++        cnt1 = [0] * num_cells
++        agent_cids = [0] * pop
++        agent_types = [0] * pop
++        agent_to_idx = {}
++        t0_ids = []
++        t1_ids = []
++        minority_count = 0
++
++        for i, ag in enumerate(agent_objs):
++            agent_to_idx[ag] = i
++            cid = cell_to_id[ag.cell]
++            t = ag.type
++            agent_cids[i] = cid
++            agent_types[i] = t
++            if t == 1:
++                minority_count += 1
++                t1_ids.append(i)
++                for nb in nbr_ids[cid]:
++                    cnt1[nb] += 1
++            else:
++                t0_ids.append(i)
++                for nb in nbr_ids[cid]:
++                    cnt0[nb] += 1
++
++        happy_count = 0
++        agent_happy = [False] * pop
++        for i in t0_ids:
++            cid = agent_cids[i]
++            is_h = cnt0[cid] >= req_sim[cnt1[cid]]
++            agent_objs[i].happy = is_h
++            agent_happy[i] = is_h
++            if is_h:
++                happy_count += 1
++        for i in t1_ids:
++            cid = agent_cids[i]
++            is_h = cnt1[cid] >= req_sim[cnt0[cid]]
++            agent_objs[i].happy = is_h
++            agent_happy[i] = is_h
++            if is_h:
++                happy_count += 1
++
++        self.happy = happy_count
++        self._happy_count = happy_count
++        self._fast_pop = pop
++        self._minority_pct = (minority_count / pop) * 100 if pop > 0 else 0
++        self._cell_to_id = cell_to_id
++        self._nbr_ids = nbr_ids
++        self._req_sim = req_sim
++        self._cnt0 = cnt0
++        self._cnt1 = cnt1
++        self._agent_objs = agent_objs
++        self._agent_cids = agent_cids
++        self._agent_types = agent_types
++        self._agent_happy = agent_happy
++        self._agent_to_idx = agent_to_idx
++        self._t0_ids = tuple(t0_ids)
++        self._t1_ids = tuple(t1_ids)
++        self._select_empty = self.grid.select_random_empty_cell
++        self._fast_enabled = True
++
++    def move_unhappy_agent(self, agent) -> None:
++        new_cell = self._select_empty() if self._fast_enabled else self.grid.select_random_empty_cell()
++        agent.cell = new_cell
++        if self._fast_enabled:
++            idx = self._agent_to_idx.get(agent)
++            if idx is None:
++                self._fast_enabled = False
++                return
++            agent_cids = self._agent_cids
++            old_cid = agent_cids[idx]
++            new_cid = self._cell_to_id[new_cell]
++            agent_cids[idx] = new_cid
++            nbr_ids = self._nbr_ids
++            cnt = self._cnt1 if self._agent_types[idx] else self._cnt0
++            for nb in nbr_ids[old_cid]:
++                cnt[nb] -= 1
++            for nb in nbr_ids[new_cid]:
++                cnt[nb] += 1
+ 
+     def step(self):
+         """Run one step of the model."""
+-        self.happy = 0  # Reset counter of happy agents
+-        self.agents.shuffle_do("step")  # Activate all agents in random order
+-        self.agents.do("assign_state")
+-        self.datacollector.collect(self)  # Collect data
+-        self.running = self.happy < len(self.agents)  # Continue until everyone is happy
++        pop = self._fast_pop
++        if not (self._fast_enabled and len(self.agents) == pop):
++            self.happy = 0
++            self.agents.shuffle_do("step")
++            self.agents.do("assign_state")
++            self.datacollector.collect(self)
++            self.running = self.happy < len(self.agents)
++            return
++
++        self.agents.shuffle_do("step")
++
++        req_sim = self._req_sim
++        cnt0 = self._cnt0
++        cnt1 = self._cnt1
++        agent_cids = self._agent_cids
++        agent_happy = self._agent_happy
++        agent_objs = self._agent_objs
++        happy_count = self._happy_count
++        for i in self._t0_ids:
++            cid = agent_cids[i]
++            is_h = cnt0[cid] >= req_sim[cnt1[cid]]
++            if is_h != agent_happy[i]:
++                agent_happy[i] = is_h
++                agent_objs[i].happy = is_h
++                if is_h:
++                    happy_count += 1
++                else:
++                    happy_count -= 1
++        for i in self._t1_ids:
++            cid = agent_cids[i]
++            is_h = cnt1[cid] >= req_sim[cnt0[cid]]
++            if is_h != agent_happy[i]:
++                agent_happy[i] = is_h
++                agent_objs[i].happy = is_h
++                if is_h:
++                    happy_count += 1
++                else:
++                    happy_count -= 1
++
++        self._happy_count = happy_count
++        self.happy = happy_count
++        self.datacollector.collect(self)
++        self.running = happy_count < pop

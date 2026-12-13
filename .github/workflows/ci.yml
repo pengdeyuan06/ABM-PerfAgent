@@ -26,9 +26,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install --only-binary=:all: -r requirements.txt
 
-      - name: Run Termination Guard, OpenAPI Alignment, Multi-ABM & Auto-Onboard Tests
+      - name: Run Full Security, FSM, Determinism, Stats, RAG & Auto-Onboard Test Suite
         env:
           PYTHONPATH: ".:vendor/pams"
           PYTHONHASHSEED: "0"
         run: |
-          pytest tests/test_termination_guard.py tests/test_perfagent_e2e.py tests/test_auto_onboard.py -v
+          pytest tests/ -v

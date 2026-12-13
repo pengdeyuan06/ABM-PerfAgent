@@ -1,0 +1,633 @@
+--- a/benchmarks/mesa_abm/model.py
++++ b/benchmarks/mesa_abm/model.py
+@@ -68,13 +68,41 @@
+     ):
+         super().__init__(model)
+         self.cell = cell
+-        self.sugar = sugar
+-        self.spice = spice
+-        self.metabolism_sugar = metabolism_sugar
+-        self.metabolism_spice = metabolism_spice
+-        self.vision = vision
++        self.sugar = sugar.item() if hasattr(sugar, "item") else sugar
++        self.spice = spice.item() if hasattr(spice, "item") else spice
++        ms = (
++            metabolism_sugar.item()
++            if hasattr(metabolism_sugar, "item")
++            else metabolism_sugar
++        )
++        mp = (
++            metabolism_spice.item()
++            if hasattr(metabolism_spice, "item")
++            else metabolism_spice
++        )
++        self.metabolism_sugar = ms
++        self.metabolism_spice = mp
++        self.vision = vision.item() if hasattr(vision, "item") else vision
++        m_total = ms + mp
++        if m_total:
++            self._exp_sugar = ms / m_total
++            self._exp_spice = mp / m_total
++        else:
++            self._exp_sugar = 0.0
++            self._exp_spice = 0.0
+         self.prices = []
+         self.trade_partners = []
++        if cell is not None and hasattr(model, "_cell_agents"):
++            cx, cy = cell.coordinate
++            idx = cx * model._grid_height + cy
++            self._cx = cx
++            self._cy = cy
++            self._cell_idx = idx
++            model._cell_agents[idx].append(self)
++        else:
++            self._cx = 0
++            self._cy = 0
++            self._cell_idx = -1
+ 
+     def get_trader(self, cell):
+         for agent in cell.agents:
+@@ -82,10 +110,7 @@
+                 return agent
+ 
+     def calculate_welfare(self, sugar, spice):
+-        m_total = self.metabolism_sugar + self.metabolism_spice
+-        return sugar ** (self.metabolism_sugar / m_total) * spice ** (
+-            self.metabolism_spice / m_total
+-        )
++        return sugar ** self._exp_sugar * spice ** self._exp_spice
+ 
+     def is_starved(self):
+         return (self.sugar <= 0) or (self.spice <= 0)
+@@ -124,99 +149,366 @@
+         ):
+             return False
+ 
++        mrs_not_crossing = (
++            (self_spice / self.metabolism_spice) / (self_sugar / self.metabolism_sugar)
++            > (other_spice / other.metabolism_spice) / (other_sugar / other.metabolism_sugar)
++        )
++        if not mrs_not_crossing:
++            return False
++
+         both_agents_better_off = (
+-            welfare_self < self.calculate_welfare(self_sugar, self_spice)
+-        ) and (welfare_other < other.calculate_welfare(other_sugar, other_spice))
+-
+-        mrs_not_crossing = self.calculate_MRS(
+-            self_sugar, self_spice
+-        ) > other.calculate_MRS(other_sugar, other_spice)
+-
+-        if not (both_agents_better_off and mrs_not_crossing):
++            welfare_self < (self_sugar ** self._exp_sugar * self_spice ** self._exp_spice)
++        ) and (
++            welfare_other < (other_sugar ** other._exp_sugar * other_spice ** other._exp_spice)
++        )
++
++        if not both_agents_better_off:
+             return False
+ 
+         self.sell_spice(other, sugar_exchanged, spice_exchanged)
+         return True
+ 
+     def trade(self, other):
+-        assert self.sugar > 0
+-        assert self.spice > 0
+-        assert other.sugar > 0
+-        assert other.spice > 0
+-
+-        mrs_self = self.calculate_MRS(self.sugar, self.spice)
+-        mrs_other = other.calculate_MRS(other.sugar, other.spice)
+-
+-        welfare_self = self.calculate_welfare(self.sugar, self.spice)
+-        welfare_other = other.calculate_welfare(other.sugar, other.spice)
+-
+-        if math.isclose(mrs_self, mrs_other):
+-            return
+-
+-        price = math.sqrt(mrs_self * mrs_other)
+-
+-        if mrs_self > mrs_other:
+-            sold = self.maybe_sell_spice(other, price, welfare_self, welfare_other)
+-            if not sold:
+-                return
++        self_sugar = self.sugar
++        self_spice = self.spice
++        o_sugar = other.sugar
++        o_spice = other.spice
++        assert self_sugar > 0
++        assert self_spice > 0
++        assert o_sugar > 0
++        assert o_spice > 0
++
++        ms_s = self.metabolism_sugar
++        ms_p = self.metabolism_spice
++        mo_s = other.metabolism_sugar
++        mo_p = other.metabolism_spice
++        exp_s = self._exp_sugar
++        exp_p = self._exp_spice
++        o_exp_s = other._exp_sugar
++        o_exp_p = other._exp_spice
++
++        mrs_self = (self_spice / ms_p) / (self_sugar / ms_s)
++        mrs_other = (o_spice / mo_p) / (o_sugar / mo_s)
++        welfare_self = None
++        welfare_other = None
++        sqrt = math.sqrt
++        prices = self.prices
++        trade_partners = self.trade_partners
++        other_id = other.unique_id
++        traded = False
++
++        while True:
++            if abs(mrs_self - mrs_other) <= 1e-9 * (
++                mrs_self if mrs_self > mrs_other else mrs_other
++            ):
++                break
++
++            price = sqrt(mrs_self * mrs_other)
++            if price >= 1:
++                sugar_ex = 1
++                spice_ex = int(price)
++            else:
++                sugar_ex = int(1 / price)
++                spice_ex = 1
++
++            if mrs_self > mrs_other:
++                ns_s = self_sugar + sugar_ex
++                no_s = o_sugar - sugar_ex
++                ns_p = self_spice - spice_ex
++                no_p = o_spice + spice_ex
++                if ns_s <= 0 or no_s <= 0 or ns_p <= 0 or no_p <= 0:
++                    break
++                new_mrs_self = (ns_p / ms_p) / (ns_s / ms_s)
++                new_mrs_other = (no_p / mo_p) / (no_s / mo_s)
++                if not (new_mrs_self > new_mrs_other):
++                    break
++                if welfare_self is None:
++                    welfare_self = self_sugar ** exp_s * self_spice ** exp_p
++                new_w_self = ns_s ** exp_s * ns_p ** exp_p
++                if not (welfare_self < new_w_self):
++                    break
++                if welfare_other is None:
++                    welfare_other = o_sugar ** o_exp_s * o_spice ** o_exp_p
++                new_w_other = no_s ** o_exp_s * no_p ** o_exp_p
++                if not (welfare_other < new_w_other):
++                    break
++            else:
++                no_s = o_sugar + sugar_ex
++                ns_s = self_sugar - sugar_ex
++                no_p = o_spice - spice_ex
++                ns_p = self_spice + spice_ex
++                if no_s <= 0 or ns_s <= 0 or no_p <= 0 or ns_p <= 0:
++                    break
++                new_mrs_other = (no_p / mo_p) / (no_s / mo_s)
++                new_mrs_self = (ns_p / ms_p) / (ns_s / ms_s)
++                if not (new_mrs_other > new_mrs_self):
++                    break
++                if welfare_other is None:
++                    welfare_other = o_sugar ** o_exp_s * o_spice ** o_exp_p
++                new_w_other = no_s ** o_exp_s * no_p ** o_exp_p
++                if not (welfare_other < new_w_other):
++                    break
++                if welfare_self is None:
++                    welfare_self = self_sugar ** exp_s * self_spice ** exp_p
++                new_w_self = ns_s ** exp_s * ns_p ** exp_p
++                if not (welfare_self < new_w_self):
++                    break
++
++            self_sugar = ns_s
++            self_spice = ns_p
++            o_sugar = no_s
++            o_spice = no_p
++            mrs_self = new_mrs_self
++            mrs_other = new_mrs_other
++            welfare_self = new_w_self
++            welfare_other = new_w_other
++            prices.append(price)
++            trade_partners.append(other_id)
++            traded = True
++
++        if traded:
++            self.sugar = self_sugar
++            self.spice = self_spice
++            other.sugar = o_sugar
++            other.spice = o_spice
++
++    def move(self):
++        model = self.model
++        old_idx = self._cell_idx
++        vision = self.vision
++        nbr_idxs = model._nbr_idx_cache[old_idx].get(vision)
++        if nbr_idxs is None:
++            nbr_idxs, nbr_dists = model._build_neighbors(old_idx, vision)
+         else:
+-            sold = other.maybe_sell_spice(self, price, welfare_other, welfare_self)
+-            if not sold:
+-                return
+-
+-        self.prices.append(price)
+-        self.trade_partners.append(other.unique_id)
+-        self.trade(other)
+-
+-    def move(self):
+-        neighboring_cells = [
+-            cell
+-            for cell in self.cell.get_neighborhood(self.vision, include_center=True)
+-            if cell.is_empty
+-        ]
+-
+-        welfares = [
+-            self.calculate_welfare(
+-                self.sugar + cell.sugar,
+-                self.spice + cell.spice,
+-            )
+-            for cell in neighboring_cells
+-        ]
+-
+-        max_welfare = max(welfares)
+-        candidates = [
+-            cell
+-            for cell, welfare in zip(neighboring_cells, welfares)
+-            if math.isclose(welfare, max_welfare)
+-        ]
+-
+-        min_dist = min(get_distance(self.cell, cell) for cell in candidates)
+-
+-        final_candidates = [
+-            cell
+-            for cell in candidates
+-            if math.isclose(get_distance(self.cell, cell), min_dist, rel_tol=1e-02)
+-        ]
+-
+-        self.cell = self.random.choice(final_candidates)
++            nbr_dists = model._nbr_dist_cache[old_idx][vision]
++
++        cell_agents = model._cell_agents
++        sugar_flat = model._sugar_flat
++        spice_flat = model._spice_flat
++        self_sugar = self.sugar
++        self_spice = self.spice
++        exp_s = self._exp_sugar
++        exp_p = self._exp_spice
++
++        s_cache = {}
++        p_cache = {}
++        w_cache = {}
++        max_w = -1.0
++        best_i = -1
++        best_w = -1.0
++        cands = None
++
++        for k, nbr_idx in enumerate(nbr_idxs):
++            if not cell_agents[nbr_idx]:
++                s = sugar_flat[nbr_idx]
++                p = spice_flat[nbr_idx]
++                key = (s, p)
++                w = w_cache.get(key)
++                if w is None:
++                    sp = s_cache.get(s)
++                    if sp is None:
++                        sp = (self_sugar + s) ** exp_s
++                        s_cache[s] = sp
++                    pp = p_cache.get(p)
++                    if pp is None:
++                        pp = (self_spice + p) ** exp_p
++                        p_cache[p] = pp
++                    w = sp * pp
++                    w_cache[key] = w
++                if w > max_w:
++                    if max_w < 0.0 or w - max_w > 1e-8 * w:
++                        best_i = k
++                        best_w = w
++                        cands = None
++                    else:
++                        if cands is None:
++                            cands = [(best_i, best_w), (k, w)]
++                        else:
++                            cands.append((k, w))
++                    max_w = w
++                elif max_w - w <= 1e-8 * max_w:
++                    if cands is None:
++                        cands = [(best_i, best_w), (k, w)]
++                    else:
++                        cands.append((k, w))
++
++        if cands is None:
++            # Single unique best candidate; still invoke random.choice on 1-elem list for exact PRNG parity
++            chosen_idx = nbr_idxs[best_i]
++            self.random.choice((chosen_idx,))
++        else:
++            tol = 1e-9 * max_w
++            min_dist = 1e300
++            filt = []
++            for k, w in cands:
++                if max_w - w <= tol:
++                    d = nbr_dists[k]
++                    filt.append((nbr_idxs[k], d))
++                    if d < min_dist:
++                        min_dist = d
++            if len(filt) == 1:
++                chosen_idx = filt[0][0]
++                self.random.choice((chosen_idx,))
++            else:
++                isclose = math.isclose
++                final_idxs = [
++                    c_idx
++                    for c_idx, d in filt
++                    if isclose(d, min_dist, rel_tol=1e-02)
++                ]
++                chosen_idx = self.random.choice(final_idxs)
++
++        new_cell = model._cells_flat[chosen_idx]
++        self.cell = new_cell
++        cell_agents[old_idx].remove(self)
++        cell_agents[chosen_idx].append(self)
++        self._cell_idx = chosen_idx
++        h = model._grid_height
++        self._cx = chosen_idx // h
++        self._cy = chosen_idx % h
+ 
+     def eat(self):
+-        self.sugar += self.cell.sugar
+-        self.cell.sugar = 0
+-        self.sugar -= self.metabolism_sugar
+-
+-        self.spice += self.cell.spice
+-        self.cell.spice = 0
+-        self.spice -= self.metabolism_spice
++        model = self.model
++        idx = self._cell_idx
++        sugar_flat = model._sugar_flat
++        spice_flat = model._spice_flat
++        s_val = sugar_flat[idx]
++        p_val = spice_flat[idx]
++        self.sugar = self.sugar + s_val - self.metabolism_sugar
++        self.spice = self.spice + p_val - self.metabolism_spice
++        if s_val:
++            sugar_flat[idx] = 0.0
++            model._sugar_data[self._cx, self._cy] = 0.0
++        if p_val:
++            spice_flat[idx] = 0.0
++            model._spice_data[self._cx, self._cy] = 0.0
+ 
+     def maybe_die(self):
+-        if self.is_starved():
++        if self.sugar <= 0 or self.spice <= 0:
++            self.model._cell_agents[self._cell_idx].remove(self)
+             self.remove()
+ 
+     def trade_with_neighbors(self):
+-        for a in self.cell.get_neighborhood(radius=self.vision).agents:
+-            self.trade(a)
+-        return
++        model = self.model
++        idx = self._cell_idx
++        vision = self.vision
++        nbr_idxs = model._nbr_idx_cache[idx].get(vision)
++        if nbr_idxs is None:
++            nbr_idxs, _ = model._build_neighbors(idx, vision)
++
++        cell_agents = model._cell_agents
++        self_sugar = self.sugar
++        self_spice = self.spice
++        ms_s = self.metabolism_sugar
++        ms_p = self.metabolism_spice
++        exp_s = self._exp_sugar
++        exp_p = self._exp_spice
++        mrs_self = None
++        welfare_self = None
++        sqrt = math.sqrt
++        prices = self.prices
++        trade_partners = self.trade_partners
++        self_traded = False
++
++        for nbr_idx in nbr_idxs:
++            agents_in_cell = cell_agents[nbr_idx]
++            if not agents_in_cell:
++                continue
++            for other in agents_in_cell:
++                o_sugar = other.sugar
++                o_spice = other.spice
++                if not (
++                    self_sugar > 0 and self_spice > 0 and o_sugar > 0 and o_spice > 0
++                ):
++                    raise AssertionError
++                if mrs_self is None:
++                    mrs_self = (self_spice / ms_p) / (self_sugar / ms_s)
++                mo_s = other.metabolism_sugar
++                mo_p = other.metabolism_spice
++                o_exp_s = other._exp_sugar
++                o_exp_p = other._exp_spice
++                mrs_other = (o_spice / mo_p) / (o_sugar / mo_s)
++                welfare_other = None
++                other_id = other.unique_id
++                other_traded = False
++
++                while True:
++                    if abs(mrs_self - mrs_other) <= 1e-9 * (
++                        mrs_self if mrs_self > mrs_other else mrs_other
++                    ):
++                        break
++
++                    price = sqrt(mrs_self * mrs_other)
++                    if price >= 1:
++                        sugar_ex = 1
++                        spice_ex = int(price)
++                    else:
++                        sugar_ex = int(1 / price)
++                        spice_ex = 1
++
++                    if mrs_self > mrs_other:
++                        ns_s = self_sugar + sugar_ex
++                        no_s = o_sugar - sugar_ex
++                        ns_p = self_spice - spice_ex
++                        no_p = o_spice + spice_ex
++                        if ns_s <= 0 or no_s <= 0 or ns_p <= 0 or no_p <= 0:
++                            break
++                        new_mrs_self = (ns_p / ms_p) / (ns_s / ms_s)
++                        new_mrs_other = (no_p / mo_p) / (no_s / mo_s)
++                        if not (new_mrs_self > new_mrs_other):
++                            break
++                        if welfare_self is None:
++                            welfare_self = self_sugar ** exp_s * self_spice ** exp_p
++                        new_w_self = ns_s ** exp_s * ns_p ** exp_p
++                        if not (welfare_self < new_w_self):
++                            break
++                        if welfare_other is None:
++                            welfare_other = o_sugar ** o_exp_s * o_spice ** o_exp_p
++                        new_w_other = no_s ** o_exp_s * no_p ** o_exp_p
++                        if not (welfare_other < new_w_other):
++                            break
++                    else:
++                        no_s = o_sugar + sugar_ex
++                        ns_s = self_sugar - sugar_ex
++                        no_p = o_spice - spice_ex
++                        ns_p = self_spice + spice_ex
++                        if no_s <= 0 or ns_s <= 0 or no_p <= 0 or ns_p <= 0:
++                            break
++                        new_mrs_other = (no_p / mo_p) / (no_s / mo_s)
++                        new_mrs_self = (ns_p / ms_p) / (ns_s / ms_s)
++                        if not (new_mrs_other > new_mrs_self):
++                            break
++                        if welfare_other is None:
++                            welfare_other = o_sugar ** o_exp_s * o_spice ** o_exp_p
++                        new_w_other = no_s ** o_exp_s * no_p ** o_exp_p
++                        if not (welfare_other < new_w_other):
++                            break
++                        if welfare_self is None:
++                            welfare_self = self_sugar ** exp_s * self_spice ** exp_p
++                        new_w_self = ns_s ** exp_s * ns_p ** exp_p
++                        if not (welfare_self < new_w_self):
++                            break
++
++                    self_sugar = ns_s
++                    self_spice = ns_p
++                    o_sugar = no_s
++                    o_spice = no_p
++                    mrs_self = new_mrs_self
++                    mrs_other = new_mrs_other
++                    welfare_self = new_w_self
++                    welfare_other = new_w_other
++                    prices.append(price)
++                    trade_partners.append(other_id)
++                    other_traded = True
++                    self_traded = True
++
++                if other_traded:
++                    other.sugar = o_sugar
++                    other.spice = o_spice
++
++        if self_traded:
++            self.sugar = self_sugar
++            self.spice = self_spice
+ 
+ 
+ class SugarscapeG1mt(mesa.Model):
+@@ -256,15 +548,38 @@
+             agent_reporters={"Trade Network": lambda a: get_trade(a)},
+         )
+ 
+-        self.sugar_distribution = np.genfromtxt(_default_sugar_map_path())
+-        self.spice_distribution = np.flip(self.sugar_distribution, 1)
++        self.sugar_distribution = np.ascontiguousarray(
++            np.genfromtxt(_default_sugar_map_path())
++        )
++        self.spice_distribution = np.ascontiguousarray(
++            np.flip(self.sugar_distribution, 1)
++        )
+ 
+         self.grid.add_property_layer(
+-            PropertyLayer.from_data("sugar", self.sugar_distribution)
++            PropertyLayer.from_data("sugar", self.sugar_distribution.copy())
+         )
+         self.grid.add_property_layer(
+-            PropertyLayer.from_data("spice", self.spice_distribution)
+-        )
++            PropertyLayer.from_data("spice", self.spice_distribution.copy())
++        )
++
++        w = self.width
++        h = self.height
++        grid_size = w * h
++        self._grid_width = w
++        self._grid_height = h
++        self._cells_flat = [None] * grid_size
++        for c in self.grid.all_cells.cells:
++            cx, cy = c.coordinate
++            self._cells_flat[cx * h + cy] = c
++
++        self._sugar_data = self.grid.sugar.data
++        self._spice_data = self.grid.spice.data
++        self._sugar_flat = self._sugar_data.ravel().tolist()
++        self._spice_flat = self._spice_data.ravel().tolist()
++        self._cell_agents = [[] for _ in range(grid_size)]
++        self._nbr_idx_cache = [{} for _ in range(grid_size)]
++        self._nbr_dist_cache = [{} for _ in range(grid_size)]
++        self._offset_cache = {}
+ 
+         Trader.create_agents(
+             self,
+@@ -287,13 +602,76 @@
+             ),
+         )
+ 
++    def _get_offsets(self, radius):
++        offsets = self._offset_cache.get(radius)
++        if offsets is not None:
++            return offsets
++        # Match exact Mesa Cell._neighborhood BFS discovery order on OrthogonalVonNeumannGrid
++        # Mesa connects neighbors in directions [(-1, 0), (1, 0), (0, -1), (0, 1)] -> check dynamically from center cell
++        sqrt = math.sqrt
++        w = self._grid_width
++        h = self._grid_height
++        # Derive exact connection order from an interior cell's .connections if grid is big enough
++        sample_x = min(radius, w // 2)
++        sample_y = min(radius, h // 2)
++        sample_cell = self._cells_flat[sample_x * h + sample_y]
++        dirs = [
++            (nb.coordinate[0] - sample_x, nb.coordinate[1] - sample_y)
++            for nb in sample_cell.connections.values()
++        ]
++        visited = {(0, 0)}
++        frontier = [(0, 0)]
++        ordered = []
++        for _ in range(radius):
++            next_frontier = []
++            for ox, oy in frontier:
++                for dx, dy in dirs:
++                    nx = ox + dx
++                    ny = oy + dy
++                    pt = (nx, ny)
++                    if pt not in visited:
++                        visited.add(pt)
++                        next_frontier.append(pt)
++                        ordered.append((nx, ny, sqrt(nx * nx + ny * ny)))
++            frontier = next_frontier
++        offsets = tuple(ordered)
++        self._offset_cache[radius] = offsets
++        return offsets
++
++    def _build_neighbors(self, cell_idx, radius):
++        w = self._grid_width
++        h = self._grid_height
++        cx = cell_idx // h
++        cy = cell_idx % h
++        if cx >= radius and cx < w - radius and cy >= radius and cy < h - radius:
++            offsets = self._get_offsets(radius)
++            idxs = tuple((cx + dx) * h + (cy + dy) for dx, dy, _ in offsets)
++            dists = tuple(d for _, _, d in offsets)
++        else:
++            # Boundary cells: fall back to exact Mesa BFS order (still cached permanently)
++            cell = self._cells_flat[cell_idx]
++            sqrt = math.sqrt
++            idx_list = []
++            dist_list = []
++            for c in cell.get_neighborhood(radius=radius, include_center=False):
++                nx, ny = c.coordinate
++                idx_list.append(nx * h + ny)
++                dist_list.append(sqrt((cx - nx) ** 2 + (cy - ny) ** 2))
++            idxs = tuple(idx_list)
++            dists = tuple(dist_list)
++        self._nbr_idx_cache[cell_idx][radius] = idxs
++        self._nbr_dist_cache[cell_idx][radius] = dists
++        return idxs, dists
++
+     def step(self):
+-        self.grid.sugar.data = np.minimum(
+-            self.grid.sugar.data + 1, self.sugar_distribution
+-        )
+-        self.grid.spice.data = np.minimum(
+-            self.grid.spice.data + 1, self.spice_distribution
+-        )
++        sugar_data = self._sugar_data
++        spice_data = self._spice_data
++        np.add(sugar_data, 1, out=sugar_data)
++        np.minimum(sugar_data, self.sugar_distribution, out=sugar_data)
++        np.add(spice_data, 1, out=spice_data)
++        np.minimum(spice_data, self.spice_distribution, out=spice_data)
++        self._sugar_flat = sugar_data.ravel().tolist()
++        self._spice_flat = spice_data.ravel().tolist()
+ 
+         trader_shuffle = self.agents_by_type[Trader].shuffle()
+ 

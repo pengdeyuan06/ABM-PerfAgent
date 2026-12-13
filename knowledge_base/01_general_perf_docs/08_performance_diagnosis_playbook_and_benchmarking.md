@@ -1,27 +1,27 @@
-# Performance Analysis 08: Diagnostic Decision Tree & Rigorous Paired Benchmarking Protocol
+# Performance Analysis 08: Diagnostic Hypothesis Framework & Rigorous Paired Benchmarking Protocol
 
-## 1. End-to-End Performance Diagnosis Playbook
+## 1. General Diagnostic Hypothesis Checklist
 
-Use this structured decision tree whenever analyzing a simulation-only `cProfile` report:
+Whenever analyzing a simulation-only profile report (including editable call-site attribution and 4-phase breakdown), follow a quantitative hypothesis-first workflow rather than guessing micro-optimizations:
 
-| Observed Profiler Symptom | Probable Root Cause | High-ROI Deterministic Refactor | Must-Check Invariant |
+| Diagnostic Dimension | Profiler Evidence to Inspect | General Engineering Questions to Ask | Determinism Invariants to Audit |
 | :--- | :--- | :--- | :--- |
-| `heapify` + massive `__lt__`/`__gt__` calls (>30% cumtime) | Full $O(n)$ heap rebuild after popping $k \ll n$ items | Incremental `heapq.heappush` ($O(k \log n)$) or adaptive threshold | Unique priority total order; compare logical sorted heap |
-| `<method 'remove' of 'list'>` + massive `__eq__` calls (>15% cumtime) | $O(m \cdot n)$ loop removal of expired/dead entities | Single-pass `set`-ID comprehension filter ($O(m+n)$) + single `heapify` if heap | Exact surviving order & emitted log order |
-| Repeated grid neighborhood / wrapper allocations (>15% cumtime) | Recomputing static spatial topology & wrapper objects every tick | Lazy memoization cache keyed by `(coord, radius, include_center)` returning immutable `tuple` | Exact original neighbor iteration order for `random.choice` |
-| Framework descriptor / property getter overhead (>10% cumtime) | High-frequency Python descriptor indirection & NumPy scalar boxing in inner loops | Direct native Python array/list indexing + local variable binding | Read-only semantics & exact coordinate indexing |
-| Pure Python utility/distance helpers called $10^5$+ times | Recomputing immutable entity constants + duplicate candidate passes | Precompute constant derived weights at init; single-pass `(candidate, metric)` evaluation | Bit-identical IEEE 754 operations & exact `math.isclose` inputs |
-| `agent_decision` < 5% of self-time | Bottleneck lies elsewhere (Amdahl ceiling < 1.04×) | **SKIP** C++/threading on agent math; redirect focus to `environment_state` or inter-seed sweep | — |
-| Multi-seed sweep latency dominates wall time | Serial execution of independent Monte Carlo seeds | `ProcessPoolExecutor.map` across `(config, seed)` with single-threaded BLAS env | Identical per-seed hex trajectories vs. serial |
+| **Amdahl Editable Cut** | `editable_subtree_share_pct` & `editable_amdahl_4x_ceiling` | Is the reachable editable share high enough ($> 5\%$–$10\%$) to justify refactoring? Should we skip or lift to cross-seed parallelism? | N/A (Gate decision) |
+| **Asymptotic Container Work** | Linear scans (`remove`/`index`/`in`), repeated rebuilds (`heapify`), quadratic concatenation | Can $O(m \cdot n)$ or $O(n)$ rebuilds be reduced to $O(m + n)$ or $O(k \log n)$ via hash indexing or incremental updates? | Surviving order, strict total order, log emission order |
+| **Redundant Spatial / Topology Queries** | Repeated neighborhood lookups, wrapper allocations, all-agent scans | Is the topology static enough for lazy memoization, or can occupancy/counts be maintained incrementally in $O(1)$? | Exact traversal & tie-breaking order before PRNG choice |
+| **Python Object / Boxing Overhead** | Descriptor/property indirection, boxed scalar math inside Python loops, repeated invariant recomputation | Can immutable derived constants be hoisted or read-only buffers synchronized once per tick without breaking write semantics? | Bit-identical IEEE-754 evaluation order & DataCollector parity |
+| **Boundary & Concurrency Granularity** | Small per-step batch sizes behind sync barriers; low arithmetic share | Does FFI packing or thread barrier latency exceed serial compute? Should multi-core scaling happen across independent random seeds instead? | Independent per-seed PRNG streams & single-threaded BLAS |
 
 ## 2. Rigorous Seed-Stratified Paired Benchmarking (Kalibera & Jones)
-1. **Strict Separation of Trace Verification and Timing**: Never measure speed while recording per-step snapshots or `cProfile` hooks.
+1. **Strict Separation of Trace Verification and Timing**: Never measure execution time while recording step-by-step snapshots or running `cProfile` hooks; run `gc.collect()` before timing the simulation loop and exclude one-time module import noise.
 2. **Paired Alternating Blocks per Seed**: For each random seed $s \in \{s_1, \dots, s_S\}$, run $R$ paired blocks alternating `(baseline, candidate)` and `(candidate, baseline)` to cancel CPU turbo-boost decay and OS scheduling jitter.
-3. **Seed-Stratified Aggregation**:
-   - Within each seed, compute median log-speedup $L_s = \text{median}_r \ln(t_{\text{base}, s, r} / t_{\text{cand}, s, r})$.
-   - Compute equal-weight mean across seeds $\bar{L} = \frac{1}{S}\sum_s L_s$, reporting point speedup $e^{\bar{L}}$ and a **seed-level Bootstrap 95% confidence interval**.
+3. **Statistically Valid 95% Confidence Intervals**:
+   - Compute paired log-speedup $L_{s, r} = \ln(t_{\text{base}, s, r} / t_{\text{cand}, s, r})$ for every block.
+   - **Large seed count ($S \ge 6$)**: Use **two-level hierarchical bootstrap** (resampling seeds with replacement, then resampling paired repeats within each sampled seed) to preserve both cross-seed and within-seed variance.
+   - **Small seed count ($2 \le S < 6$)**: Avoid seed-level percentile bootstrap (which mathematically degenerates to the sample range `[min, max]` with only 50%–75% true coverage for $S \in \{2, 3\}$); use an **exact paired-block Student-$t$ 95% CI** across all $S \times R$ paired blocks and emit a low-seed-power warning.
+   - **Single seed ($S = 1$)**: Insufficient cross-seed power; never auto-accept.
 4. **Statistical Acceptance Gate**:
-   - **ACCEPT** only if determinism is 100% PASS **and** 95% CI lower bound $> 1.03\times$.
+   - **ACCEPT** only if determinism is 100% PASS **and** 95% CI lower bound $> 1.03\times$ with $S \ge 2$.
    - **REJECT & ROLLBACK** if 95% CI upper bound $< 0.98\times$ (confirmed regression) or spans $1.00\times$ (no reliable gain), recording the negative result as a Layer-3 dynamic memory card.
 
 ## References
@@ -29,4 +29,3 @@ Use this structured decision tree whenever analyzing a simulation-only `cProfile
 - Kalibera, T., & Jones, R. E. (2013). *Rigorous Benchmarking in Reasonable Time*. Proc. ACM SIGPLAN International Symposium on Memory Management (ISMM '13), 63–74. DOI: `10.1145/2464157.2464160`.
 - Python Software Foundation. *The Python Profilers (`cProfile` & `pstats`)*. https://docs.python.org/3/library/profile.html
 - Efron, B., & Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman & Hall/CRC.
-

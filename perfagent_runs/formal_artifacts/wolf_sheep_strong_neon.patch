@@ -1,0 +1,398 @@
+--- a/benchmarks/onboarded_wolf_sheep/agents.py
++++ b/benchmarks/onboarded_wolf_sheep/agents.py
+@@ -3,6 +3,9 @@
+ 
+ class Animal(CellAgent):
+     """The base animal class."""
++
++    _cell_fget = CellAgent.cell.fget
++    _cell_fset = CellAgent.cell.fset
+ 
+     def __init__(
+         self, model, energy=8, p_reproduce=0.04, energy_from_food=4, cell=None
+@@ -16,6 +19,7 @@
+             energy_from_food: Energy obtained from 1 unit of food
+             cell: Cell in which the animal starts
+         """
++        self._cell_idx = -1
+         super().__init__(model)
+         self.energy = energy
+         self.p_reproduce = p_reproduce
+@@ -56,71 +60,130 @@
+ class Sheep(Animal):
+     """A sheep that walks around, reproduces (asexually) and gets eaten."""
+ 
++    @property
++    def cell(self):
++        return Animal._cell_fget(self)
++
++    @cell.setter
++    def cell(self, value):
++        old_idx = self._cell_idx
++        model = self.model
++        if old_idx >= 0:
++            if model._cells_list[old_idx] is value:
++                return
++            model._cell_sheep[old_idx].remove(self)
++        Animal._cell_fset(self, value)
++        if value is not None:
++            idx = model._cell_to_idx[value]
++            self._cell_idx = idx
++            model._cell_sheep[idx].append(self)
++        else:
++            self._cell_idx = -1
++
++    def remove(self):
++        old_idx = self._cell_idx
++        if old_idx >= 0:
++            self.model._cell_sheep[old_idx].remove(self)
++            self._cell_idx = -1
++        super().remove()
++
+     def feed(self):
+         """If possible, eat grass at current location."""
+-        grass_patch = next(
+-            (obj for obj in self.cell.agents if isinstance(obj, GrassPatch)), None
+-        )
+-        if grass_patch is not None and grass_patch.fully_grown:
++        idx = self._cell_idx
++        if idx >= 0 and self.model._cell_grass_grown[idx]:
+             self.energy += self.energy_from_food
+-            grass_patch.get_eaten()
++            self.model._cell_grass_patch[idx].get_eaten()
+ 
+     def move(self):
+         """Move towards a cell where there isn't a wolf, and preferably with grown grass."""
+-        cells_without_wolves = []
+-        cells_with_grass = []
+-
+-        for cell in self.cell.neighborhood:
+-            has_wolf = False
+-            has_grass = False
+-
+-            for obj in cell.agents:
+-                # If there's a wolf, we can early exit
+-                if isinstance(obj, Wolf):
+-                    has_wolf = True
+-                    break
+-                elif isinstance(obj, GrassPatch) and obj.fully_grown:
+-                    has_grass = True
+-
+-            # Prefer cells without wolves
+-            if not has_wolf:
+-                cells_without_wolves.append(cell)
+-
+-                # Among safe cells, pick those with grown grass
+-                if has_grass:
+-                    cells_with_grass.append(cell)
+-
+-        # If all surrounding cells have wolves, stay put
+-        if len(cells_without_wolves) == 0:
++        model = self.model
++        old_idx = self._cell_idx
++        cell_wolf_count = model._cell_wolf_count
++        cell_grass_grown = model._cell_grass_grown
++        cells_with_grass = None
++        cells_without_wolves = None
++
++        for nb_idx in model._cell_neighbors[old_idx]:
++            if not cell_wolf_count[nb_idx]:
++                if cell_grass_grown[nb_idx]:
++                    if cells_with_grass is None:
++                        cells_with_grass = [nb_idx]
++                    else:
++                        cells_with_grass.append(nb_idx)
++                elif cells_with_grass is None:
++                    if cells_without_wolves is None:
++                        cells_without_wolves = [nb_idx]
++                    else:
++                        cells_without_wolves.append(nb_idx)
++
++        if cells_with_grass is not None:
++            new_idx = model.random.choice(cells_with_grass)
++        elif cells_without_wolves is not None:
++            new_idx = model.random.choice(cells_without_wolves)
++        else:
+             return
+ 
+-        # Move to a cell with grass if available, otherwise move to any safe cell
+-        target_cells = (
+-            cells_with_grass if len(cells_with_grass) > 0 else cells_without_wolves
+-        )
+-        self.cell = self.random.choice(target_cells)
++        if new_idx != old_idx:
++            cell_sheep = model._cell_sheep
++            cell_sheep[old_idx].remove(self)
++            cell_sheep[new_idx].append(self)
++            self._cell_idx = new_idx
++            Animal._cell_fset(self, model._cells_list[new_idx])
+ 
+ 
+ class Wolf(Animal):
+     """A wolf that walks around, reproduces (asexually) and eats sheep."""
+ 
++    @property
++    def cell(self):
++        return Animal._cell_fget(self)
++
++    @cell.setter
++    def cell(self, value):
++        old_idx = self._cell_idx
++        model = self.model
++        if old_idx >= 0:
++            if model._cells_list[old_idx] is value:
++                return
++            model._cell_wolf_count[old_idx] -= 1
++        Animal._cell_fset(self, value)
++        if value is not None:
++            idx = model._cell_to_idx[value]
++            self._cell_idx = idx
++            model._cell_wolf_count[idx] += 1
++        else:
++            self._cell_idx = -1
++
++    def remove(self):
++        old_idx = self._cell_idx
++        if old_idx >= 0:
++            self.model._cell_wolf_count[old_idx] -= 1
++            self._cell_idx = -1
++        super().remove()
++
+     def feed(self):
+         """If possible, eat a sheep at current location."""
+-        sheep = [obj for obj in self.cell.agents if isinstance(obj, Sheep)]
+-        if sheep:  # If there are any sheep present
+-            sheep_to_eat = self.random.choice(sheep)
++        sheep = self.model._cell_sheep[self._cell_idx]
++        if sheep:
++            sheep_to_eat = self.model.random.choice(sheep)
+             self.energy += self.energy_from_food
+             sheep_to_eat.remove()
+ 
+     def move(self):
+         """Move to a neighboring cell, preferably one with sheep."""
+-        cells_with_sheep = self.cell.neighborhood.select(
+-            lambda cell: any(isinstance(obj, Sheep) for obj in cell.agents)
++        model = self.model
++        old_idx = self._cell_idx
++        nbs = model._cell_neighbors[old_idx]
++        cell_sheep = model._cell_sheep
++        cells_with_sheep = [nb_idx for nb_idx in nbs if cell_sheep[nb_idx]]
++        new_idx = model.random.choice(
++            cells_with_sheep if cells_with_sheep else nbs
+         )
+-        target_cells = (
+-            cells_with_sheep if len(cells_with_sheep) > 0 else self.cell.neighborhood
+-        )
+-        self.cell = target_cells.select_random_cell()
++        if new_idx != old_idx:
++            model._cell_wolf_count[old_idx] -= 1
++            model._cell_wolf_count[new_idx] += 1
++            self._cell_idx = new_idx
++            Animal._cell_fset(self, model._cells_list[new_idx])
+ 
+ 
+ class GrassPatch(FixedAgent):
+@@ -136,19 +199,30 @@
+             cell: Cell to which this grass patch belongs
+         """
+         super().__init__(model)
+-        self.fully_grown = countdown == 0
++        fully_grown = countdown == 0
++        self.fully_grown = fully_grown
+         self.grass_regrowth_time = grass_regrowth_time
+         self.cell = cell
+-
+-        # Schedule initial growth if not fully grown
+-        if not self.fully_grown:
+-            self.model.schedule_event(self.regrow, after=countdown)
++        idx = model._cell_to_idx[cell]
++        self._cell_idx = idx
++        model._cell_grass_patch[idx] = self
++        model._cell_grass_grown[idx] = fully_grown
++        if fully_grown:
++            model._grown_grass_count += 1
++        else:
++            model.schedule_event(self.regrow, after=countdown)
+ 
+     def regrow(self):
+         """Regrow the grass."""
+-        self.fully_grown = True
++        if not self.fully_grown:
++            self.fully_grown = True
++            self.model._cell_grass_grown[self._cell_idx] = True
++            self.model._grown_grass_count += 1
+ 
+     def get_eaten(self):
+         """Mark grass as eaten and schedule regrowth."""
+-        self.fully_grown = False
++        if self.fully_grown:
++            self.fully_grown = False
++            self.model._cell_grass_grown[self._cell_idx] = False
++            self.model._grown_grass_count -= 1
+         self.model.schedule_event(self.regrow, after=self.grass_regrowth_time)
+--- a/benchmarks/onboarded_wolf_sheep/model.py
++++ b/benchmarks/onboarded_wolf_sheep/model.py
+@@ -73,6 +73,7 @@
+         self.height = scenario.height
+         self.width = scenario.width
+         self.grass = scenario.grass
++        self._grown_grass_count = 0
+ 
+         # Create grid using experimental cell space
+         self.grid = OrthogonalVonNeumannGrid(
+@@ -82,15 +83,28 @@
+             random=self.random,
+         )
+ 
++        # Dense integer-indexed spatial tables (private attrs to preserve public schema)
++        all_cells = self.grid.all_cells.cells
++        n_cells = len(all_cells)
++        self._cells_list = all_cells
++        cell_to_idx = {cell: idx for idx, cell in enumerate(all_cells)}
++        self._cell_to_idx = cell_to_idx
++        self._cell_neighbors = [
++            tuple(cell_to_idx[nb] for nb in cell.neighborhood.cells)
++            for cell in all_cells
++        ]
++        self._cell_sheep = [[] for _ in range(n_cells)]
++        self._cell_wolf_count = [0] * n_cells
++        self._cell_grass_patch = [None] * n_cells
++        self._cell_grass_grown = [False] * n_cells
++
+         # Set up data collection
+         model_reporters = {
+             "Wolves": lambda m: len(m.agents_by_type[Wolf]),
+             "Sheep": lambda m: len(m.agents_by_type[Sheep]),
+         }
+         if self.grass:
+-            model_reporters["Grass"] = lambda m: len(
+-                m.agents_by_type[GrassPatch].select(lambda a: a.fully_grown)
+-            )
++            model_reporters["Grass"] = lambda m: m._grown_grass_count
+ 
+         self.datacollector = DataCollector(model_reporters)
+ 
+@@ -103,9 +117,7 @@
+             * scenario.sheep_gain_from_food,
+             p_reproduce=scenario.sheep_reproduce,
+             energy_from_food=scenario.sheep_gain_from_food,
+-            cell=self.random.choices(
+-                self.grid.all_cells.cells, k=scenario.initial_sheep
+-            ),
++            cell=self.random.choices(all_cells, k=scenario.initial_sheep),
+         )
+         # Create Wolves:
+         Wolf.create_agents(
+@@ -116,9 +128,7 @@
+             * scenario.wolf_gain_from_food,
+             p_reproduce=scenario.wolf_reproduce,
+             energy_from_food=scenario.wolf_gain_from_food,
+-            cell=self.random.choices(
+-                self.grid.all_cells.cells, k=scenario.initial_wolves
+-            ),
++            cell=self.random.choices(all_cells, k=scenario.initial_wolves),
+         )
+ 
+         # Create grass patches if enabled
+@@ -140,8 +150,98 @@
+     def step(self):
+         """Execute one step of the model."""
+         # First activate all sheep, then all wolves, both in random order
+-        self.agents_by_type[Sheep].shuffle_do("step")
+-        self.agents_by_type[Wolf].shuffle_do("step")
++        rand = self.random
++        rand_choice = rand.choice
++        rand_random = rand.random
++        cells_list = self._cells_list
++        cell_neighbors = self._cell_neighbors
++        cell_sheep = self._cell_sheep
++        cell_wolf_count = self._cell_wolf_count
++        cell_grass_patch = self._cell_grass_patch
++        cell_grass_grown = self._cell_grass_grown
++        cell_fset = Sheep._cell_fset
++
++        # Sheep phase (exact AgentSet.shuffle_do('step') semantics)
++        sheep_set = self.agents_by_type[Sheep]
++        sheep_order = list(sheep_set)
++        rand.shuffle(sheep_order)
++        for s in sheep_order:
++            if s not in sheep_set:
++                continue
++            old_idx = s._cell_idx
++            cells_with_grass = None
++            cells_without_wolves = None
++            for nb_idx in cell_neighbors[old_idx]:
++                if not cell_wolf_count[nb_idx]:
++                    if cell_grass_grown[nb_idx]:
++                        if cells_with_grass is None:
++                            cells_with_grass = [nb_idx]
++                        else:
++                            cells_with_grass.append(nb_idx)
++                    elif cells_with_grass is None:
++                        if cells_without_wolves is None:
++                            cells_without_wolves = [nb_idx]
++                        else:
++                            cells_without_wolves.append(nb_idx)
++
++            if cells_with_grass is not None:
++                new_idx = rand_choice(cells_with_grass)
++                if new_idx != old_idx:
++                    cell_sheep[old_idx].remove(s)
++                    cell_sheep[new_idx].append(s)
++                    s._cell_idx = new_idx
++                    cell_fset(s, cells_list[new_idx])
++                    old_idx = new_idx
++            elif cells_without_wolves is not None:
++                new_idx = rand_choice(cells_without_wolves)
++                if new_idx != old_idx:
++                    cell_sheep[old_idx].remove(s)
++                    cell_sheep[new_idx].append(s)
++                    s._cell_idx = new_idx
++                    cell_fset(s, cells_list[new_idx])
++                    old_idx = new_idx
++
++            energy = s.energy - 1
++            if cell_grass_grown[old_idx]:
++                energy += s.energy_from_food
++                cell_grass_patch[old_idx].get_eaten()
++
++            s.energy = energy
++            if energy < 0:
++                s.remove()
++            elif rand_random() < s.p_reproduce:
++                s.spawn_offspring()
++
++        # Wolf phase (exact AgentSet.shuffle_do('step') semantics)
++        wolf_set = self.agents_by_type[Wolf]
++        wolf_order = list(wolf_set)
++        rand.shuffle(wolf_order)
++        for w in wolf_order:
++            if w not in wolf_set:
++                continue
++            old_idx = w._cell_idx
++            nbs = cell_neighbors[old_idx]
++            cells_with_sheep = [nb_idx for nb_idx in nbs if cell_sheep[nb_idx]]
++            new_idx = rand_choice(cells_with_sheep if cells_with_sheep else nbs)
++            if new_idx != old_idx:
++                cell_wolf_count[old_idx] -= 1
++                cell_wolf_count[new_idx] += 1
++                w._cell_idx = new_idx
++                cell_fset(w, cells_list[new_idx])
++                old_idx = new_idx
++
++            energy = w.energy - 1
++            local_sheep = cell_sheep[old_idx]
++            if local_sheep:
++                sheep_to_eat = rand_choice(local_sheep)
++                energy += w.energy_from_food
++                sheep_to_eat.remove()
++
++            w.energy = energy
++            if energy < 0:
++                w.remove()
++            elif rand_random() < w.p_reproduce:
++                w.spawn_offspring()
+ 
+         # Collect data
+         self.datacollector.collect(self)

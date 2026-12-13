@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, Field
+
+_SAFE_TARGET_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}(\.yaml)?$")
 
 
 class ABMCharacteristics(BaseModel):
@@ -30,6 +33,7 @@ class WorkloadConfig(BaseModel):
 class VerifyConfig(BaseModel):
     cmd: list[str]
     strict_determinism: bool = True
+    tier: Literal["bit_exact", "ulp_bounded", "statistical_ensemble"] = "bit_exact"
     checks: list[str] = Field(
         default_factory=lambda: [
             "macro_trajectory",
@@ -53,6 +57,7 @@ class ABMTarget(BaseModel):
     protected_paths: list[str] = Field(default_factory=list)
     abm_phases: dict[str, list[str]] = Field(default_factory=dict)
     abm_characteristics: ABMCharacteristics = Field(default_factory=ABMCharacteristics)
+    target_speedup: float | None = None
     workload: WorkloadConfig
     verify: VerifyConfig
 
@@ -66,11 +71,12 @@ class FileEdit(BaseModel):
 
 
 class SymbolEdit(BaseModel):
-    """AST-level replacement by function or Class.method name (immune to LLM indentation drift)."""
+    """AST-level replacement by function, class, or Class.method name (immune to LLM indentation drift)."""
 
     path: str
     symbol: str
     replacement: str
+    action: Literal["replace", "add_method", "add_import"] = "replace"
 
 
 class StartSessionRequest(BaseModel):
@@ -94,11 +100,13 @@ class ProfileRequest(BaseModel):
 class ApplyAndVerifyRequest(BaseModel):
     target: str
     session_id: str | None = None
+    base_candidate_id: str | None = None
     hypothesis: str = "Candidate ABM optimization"
     symbol_edits: list[SymbolEdit] = Field(default_factory=list)
     file_edits: list[FileEdit] = Field(default_factory=list)
     unified_diff: str | None = None
     seed: int | None = None
+    multi_seed: bool = False
 
 
 class BenchmarkRequest(BaseModel):
@@ -149,6 +157,17 @@ class OnboardRequest(BaseModel):
     entry_class: str | None = None
     scenario_class: str | None = None
     verify_repeatability: bool = True
+    overwrite: bool = False
+
+
+class ReadSourceRequest(BaseModel):
+    """Read-only source inspection for editable files or whitelisted read-only reference dependencies."""
+
+    target: str
+    path: str
+    symbol: str | None = None
+    start_line: int = Field(default=1, ge=1)
+    end_line: int = Field(default=200, ge=1, le=2000)
 
 
 def get_repo_root() -> Path:
@@ -156,13 +175,20 @@ def get_repo_root() -> Path:
 
 
 def load_target(target_name: str, repo_root: Path | None = None) -> ABMTarget:
+    if not isinstance(target_name, str) or not _SAFE_TARGET_RE.fullmatch(target_name.strip()):
+        raise ValueError(
+            f"Illegal target name {target_name!r}: only [A-Za-z0-9_-] identifiers are allowed."
+        )
     root = repo_root or get_repo_root()
-    targets_dir = root / "targets"
-    candidate = targets_dir / (
-        target_name if target_name.endswith(".yaml") else f"{target_name}.yaml"
-    )
+    targets_dir = (root / "targets").resolve()
+    clean_name = target_name.strip()
+    candidate = (
+        targets_dir / (clean_name if clean_name.endswith(".yaml") else f"{clean_name}.yaml")
+    ).resolve()
+    if not candidate.is_relative_to(targets_dir):
+        raise ValueError(f"Path traversal blocked for target {target_name!r}.")
     if not candidate.is_file():
-        available = sorted(p.stem for p in targets_dir.glob("*.yaml"))
+        available = sorted(p.stem for p in targets_dir.glob("*.yaml")) if targets_dir.is_dir() else []
         raise FileNotFoundError(
             f"Unknown ABM target {target_name!r}. Available targets: {available}"
         )

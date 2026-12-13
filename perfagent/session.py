@@ -11,6 +11,7 @@ can never enter an infinite retry loop or burn API quota:
 
 from __future__ import annotations
 
+import threading
 import uuid
 from dataclasses import dataclass, field
 from typing import Any
@@ -30,9 +31,12 @@ class OptimizationSession:
     consecutive_failures: int = 0
     accepted_count: int = 0
     best_speedup: float = 1.0
+    best_ci_lower: float = 1.0
     stopped: bool = False
     stop_reason: str | None = None
     history: list[dict[str, Any]] = field(default_factory=list)
+    owned_candidates: set[str] = field(default_factory=set)
+    benchmarked_candidates: set[str] = field(default_factory=set)
 
     def status_block(self, next_hint: str | None = None) -> dict[str, Any]:
         if self.stopped:
@@ -60,20 +64,32 @@ class OptimizationSession:
         }
 
     def check_amdahl_ceiling(self, profile_result: dict[str, Any]) -> dict[str, Any]:
-        breakdown = profile_result.get("abm_phase_breakdown", [])
-        # Consider environment_state + agent_decision as optimizable phases
-        ceilings = [
-            float(item.get("amdahl_4x_ceiling", 1.0))
-            for item in breakdown
-            if item.get("phase") in ("environment_state", "agent_decision", "scheduler_rng")
-        ]
-        max_ceiling = max(ceilings) if ceilings else 1.0
+        if self.stopped:
+            return self.status_block()
+        # Prefer editable-cut Amdahl ceiling when available (avoids false stops on custom ABMs)
+        editable_ceiling = profile_result.get("editable_amdahl_4x_ceiling")
+        if editable_ceiling is not None:
+            max_ceiling = float(editable_ceiling)
+        else:
+            breakdown = profile_result.get("abm_phase_breakdown", [])
+            ceilings = [
+                float(item.get("amdahl_4x_ceiling", 1.0))
+                for item in breakdown
+                if item.get("phase") in ("environment_state", "agent_decision")
+            ]
+            if not ceilings:
+                ceilings = [
+                    float(item.get("amdahl_4x_ceiling", 1.0))
+                    for item in breakdown
+                    if item.get("phase") in ("scheduler_rng", "other")
+                ]
+            max_ceiling = max(ceilings) if ceilings else 1.0
         if max_ceiling < self.amdahl_min_ceiling:
             self.stopped = True
             self.stop_reason = "STOP_AMDAHL_CEILING"
             return self.status_block()
         return self.status_block(
-            f"CONTINUE: Max optimizable phase Amdahl 4x ceiling is {max_ceiling:.3f}x (>= {self.amdahl_min_ceiling}x)."
+            f"CONTINUE: Max optimizable Amdahl 4x ceiling is {max_ceiling:.3f}x (>= {self.amdahl_min_ceiling}x)."
         )
 
     def can_attempt_patch(self) -> tuple[bool, dict[str, Any]]:
@@ -85,8 +101,27 @@ class OptimizationSession:
             return False, self.status_block()
         return True, self.status_block()
 
-    def record_verify(self, *, passed: bool, anti_cheat_blocked: bool, candidate_id: str) -> dict[str, Any]:
+    def record_error(self, *, candidate_id: str, reason: str) -> dict[str, Any]:
+        """Count malformed LLM JSON or runtime benchmark errors toward failure budget."""
+        if self.stopped:
+            return self.status_block()
         self.attempts_used += 1
+        self.consecutive_failures += 1
+        self.history.append({"candidate_id": candidate_id, "event": "error", "reason": reason})
+        if self.consecutive_failures >= self.max_consecutive_failures:
+            self.stopped = True
+            self.stop_reason = "STOP_CONSECUTIVE_FAILURES"
+        elif self.attempts_used >= self.max_attempts:
+            self.stopped = True
+            self.stop_reason = "STOP_MAX_ATTEMPTS"
+        return self.status_block()
+
+    def record_verify(self, *, passed: bool, anti_cheat_blocked: bool, candidate_id: str) -> dict[str, Any]:
+        if self.stopped:
+            return self.status_block()
+        self.attempts_used += 1
+        if candidate_id:
+            self.owned_candidates.add(candidate_id)
         if anti_cheat_blocked and self.stop_on_anti_cheat:
             self.consecutive_failures += 1
             self.stopped = True
@@ -114,6 +149,10 @@ class OptimizationSession:
         )
 
     def record_benchmark(self, *, should_accept: bool, speedup_sim: float, candidate_id: str) -> dict[str, Any]:
+        if self.stopped:
+            return self.status_block()
+        already_benchmarked = candidate_id in self.benchmarked_candidates
+        self.benchmarked_candidates.add(candidate_id)
         self.history.append(
             {
                 "candidate_id": candidate_id,
@@ -126,25 +165,44 @@ class OptimizationSession:
             return self.status_block(
                 f"Benchmark PASSED ({speedup_sim:.2f}x). Call /accept to record evidence and check goal completion."
             )
-        # Regression or insignificant gain counts as a failed optimization attempt
-        self.consecutive_failures += 1
-        if self.consecutive_failures >= self.max_consecutive_failures:
-            self.stopped = True
-            self.stop_reason = "STOP_CONSECUTIVE_FAILURES"
-        elif self.attempts_used >= self.max_attempts:
-            self.stopped = True
-            self.stop_reason = "STOP_MAX_ATTEMPTS"
+        # Regression or insignificant gain counts once per candidate as a failed optimization attempt
+        if not already_benchmarked:
+            self.consecutive_failures += 1
+            if self.consecutive_failures >= self.max_consecutive_failures:
+                self.stopped = True
+                self.stop_reason = "STOP_CONSECUTIVE_FAILURES"
+            elif self.attempts_used >= self.max_attempts:
+                self.stopped = True
+                self.stop_reason = "STOP_MAX_ATTEMPTS"
         return self.status_block(
             "Benchmark did NOT achieve significant speedup. Call /rollback to clean workspace and log anti-pattern lesson."
         )
 
-    def record_accept(self, *, speedup_sim: float | None, candidate_id: str) -> dict[str, Any]:
+    def record_accept(
+        self,
+        *,
+        speedup_sim: float | None,
+        candidate_id: str,
+        ci_lower: float | None = None,
+    ) -> dict[str, Any]:
+        if self.stopped:
+            return self.status_block()
         self.accepted_count += 1
         self.consecutive_failures = 0
         if speedup_sim is not None and speedup_sim > self.best_speedup:
             self.best_speedup = speedup_sim
-        self.history.append({"candidate_id": candidate_id, "event": "accepted", "speedup_sim": speedup_sim})
-        if self.best_speedup >= self.target_speedup:
+        if ci_lower is not None and ci_lower > self.best_ci_lower:
+            self.best_ci_lower = ci_lower
+        self.history.append(
+            {
+                "candidate_id": candidate_id,
+                "event": "accepted",
+                "speedup_sim": speedup_sim,
+                "ci_lower": ci_lower,
+            }
+        )
+        goal_metric = self.best_ci_lower if ci_lower is not None else self.best_speedup
+        if goal_metric >= self.target_speedup:
             self.stopped = True
             self.stop_reason = "STOP_GOAL_ACHIEVED"
         elif self.attempts_used >= self.max_attempts:
@@ -156,6 +214,8 @@ class OptimizationSession:
 class SessionManager:
     def __init__(self) -> None:
         self._sessions: dict[str, OptimizationSession] = {}
+        self._locks: dict[str, threading.Lock] = {}
+        self._global_lock = threading.Lock()
 
     def start(
         self,
@@ -176,10 +236,19 @@ class SessionManager:
             target_speedup=max(1.03, target_speedup),
             amdahl_min_ceiling=max(1.01, amdahl_min_ceiling),
         )
-        self._sessions[sid] = sess
+        with self._global_lock:
+            self._sessions[sid] = sess
+            self._locks[sid] = threading.Lock()
         return sess
 
     def get(self, session_id: str | None) -> OptimizationSession | None:
         if not session_id:
             return None
-        return self._sessions.get(session_id)
+        with self._global_lock:
+            return self._sessions.get(session_id)
+
+    def get_lock(self, session_id: str | None) -> threading.Lock:
+        with self._global_lock:
+            if not session_id:
+                return self._locks.setdefault("__stateless__", threading.Lock())
+            return self._locks.setdefault(session_id, threading.Lock())

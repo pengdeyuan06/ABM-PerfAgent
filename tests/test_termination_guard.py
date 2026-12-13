@@ -24,6 +24,8 @@ def test_openapi_schema_matches_fastapi_routes() -> None:
         "/onboard",
         "/session/start",
         "/profile",
+        "/read_source",
+        "/lessons",
         "/apply_and_verify",
         "/benchmark",
         "/accept",
@@ -31,6 +33,9 @@ def test_openapi_schema_matches_fastapi_routes() -> None:
     }
     assert set(spec["paths"].keys()) == expected_paths
     assert expected_paths.issubset(app_paths)
+    # Verify benchmark default repeats aligns with targets/*.yaml (3)
+    bench_props = spec["paths"]["/benchmark"]["post"]["requestBody"]["content"]["application/json"]["schema"]["properties"]
+    assert bench_props["repeats"]["default"] == 3
 
 
 def test_stop_anti_cheat_immediately_terminates_session() -> None:

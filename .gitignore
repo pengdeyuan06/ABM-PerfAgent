@@ -84,8 +84,13 @@ __pycache__/
 *.pem
 .DS_Store
 
-# Generated run data
+# Generated run data & local presentation slides
 /results/
 /.perfagent_worktrees/
-/perfagent_runs/
+/slides/
+/perfagent_runs/*
+!/perfagent_runs/formal_benchmark_report.json
+!/perfagent_runs/formal_benchmark_summary.md
+!/perfagent_runs/formal_artifacts/
+!/perfagent_runs/formal_artifacts/*.patch
 
