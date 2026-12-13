@@ -60,7 +60,7 @@ workload:
   timeout_s: 60
 
 verify:
-  cmd: ["{python}", "-m", "benchmarks.pams_abm.verifier", "--seed", "{seed}"]
+  cmd: ["{python}", "-m", "benchmarks.pams_abm.verifier", "--seed", "{seed}", "--repo-root", "{repo_root}"]
   strict_determinism: true
   checks:
     - "step_market_price_hex"

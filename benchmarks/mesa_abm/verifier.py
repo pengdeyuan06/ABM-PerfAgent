@@ -238,13 +238,23 @@ def _describe_traders_mismatch(ref_traders: list[Any], cand_traders: list[Any]) 
     return "traders_state diverged"
 
 
+def _resolve_repo_root(repo_root: Path | None = None) -> Path:
+    """Resolve the true repository root even when loaded from an isolated candidate overlay."""
+    if repo_root is not None:
+        return repo_root.resolve()
+    cwd = Path.cwd().resolve()
+    if (cwd / "perfagent").is_dir() and (cwd / "benchmarks" / "mesa_abm").is_dir():
+        return cwd
+    return Path(__file__).resolve().parent.parent.parent
+
+
 def verify_mesa(
     seed: int,
     steps: int = 50,
     population: int = 200,
     repo_root: Path | None = None,
 ) -> dict[str, Any]:
-    root = (repo_root or Path(__file__).resolve().parent.parent.parent).resolve()
+    root = _resolve_repo_root(repo_root)
     ref_trace = _run_child_trace(seed, steps, mode="ref", repo_root=root, population=population)
     cand_trace = _run_child_trace(seed, steps, mode="cand", repo_root=root, population=population)
 
@@ -314,6 +324,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--steps", type=int, default=50)
     parser.add_argument("--population", type=int, default=200)
+    parser.add_argument("--repo-root", type=Path, default=None)
     parser.add_argument("--mode", choices=("verify", "ref", "cand"), default="verify")
     parser.add_argument("--trace-out", type=Path, default=None)
     args = parser.parse_args()
@@ -327,7 +338,9 @@ def main() -> None:
         args.trace_out.write_text(json.dumps(trace, ensure_ascii=False), encoding="utf-8")
         return
 
-    verdict = verify_mesa(args.seed, steps=args.steps, population=args.population)
+    verdict = verify_mesa(
+        args.seed, steps=args.steps, population=args.population, repo_root=args.repo_root
+    )
     _write_ipc_result(verdict)
     print(json.dumps(verdict, ensure_ascii=False))
     raise SystemExit(0 if verdict["passed"] else 1)

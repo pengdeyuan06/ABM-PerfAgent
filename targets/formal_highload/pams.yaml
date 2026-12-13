@@ -59,7 +59,7 @@ workload:
   timeout_s: 120
 
 verify:
-  cmd: ["{python}", "-m", "benchmarks.pams_abm.verifier", "--config", "{repo_root}/targets/formal_highload/pams_highload.json", "--seed", "{seed}"]
+  cmd: ["{python}", "-m", "benchmarks.pams_abm.verifier", "--config", "{repo_root}/targets/formal_highload/pams_highload.json", "--seed", "{seed}", "--repo-root", "{repo_root}"]
   strict_determinism: true
   checks:
     - "step_market_price_hex"

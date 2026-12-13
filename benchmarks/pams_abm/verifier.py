@@ -209,8 +209,21 @@ def _describe_channel_diff(ref_val: Any, cand_val: Any) -> str:
     return f"ref={str(ref_val)[:220]} | cand={str(cand_val)[:220]}"
 
 
+def _resolve_repo_root(repo_root: Path | None = None) -> Path:
+    """Resolve the true repository root (containing vendor/pams), even when loaded from a candidate overlay."""
+    if repo_root is not None:
+        return repo_root.resolve()
+    cwd = Path.cwd().resolve()
+    if (cwd / "vendor" / "pams").is_dir() and (cwd / "perfagent").is_dir():
+        return cwd
+    file_root = Path(__file__).resolve().parent.parent.parent
+    if (file_root / "vendor" / "pams").is_dir():
+        return file_root
+    return cwd
+
+
 def verify_pams(config_path: Path, seed: int, repo_root: Path | None = None) -> dict[str, Any]:
-    root = (repo_root or Path(__file__).resolve().parent.parent.parent).resolve()
+    root = _resolve_repo_root(repo_root)
     ref = _run_child_trace(config_path, seed, mode="ref", repo_root=root)
     cand = _run_child_trace(config_path, seed, mode="cand", repo_root=root)
 
@@ -294,6 +307,7 @@ def main() -> None:
         default=Path(__file__).resolve().parent / "workload_abm.json",
     )
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--repo-root", type=Path, default=None)
     parser.add_argument("--mode", choices=("verify", "ref", "cand"), default="verify")
     parser.add_argument("--trace-out", type=Path, default=None)
     args = parser.parse_args()
@@ -305,7 +319,7 @@ def main() -> None:
         args.trace_out.write_text(json.dumps(trace, ensure_ascii=False), encoding="utf-8")
         return
 
-    verdict = verify_pams(args.config, args.seed)
+    verdict = verify_pams(args.config, args.seed, repo_root=args.repo_root)
     _write_ipc_result(verdict)
     print(json.dumps(verdict, ensure_ascii=False))
     raise SystemExit(0 if verdict["passed"] else 1)

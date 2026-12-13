@@ -62,7 +62,7 @@ workload:
   timeout_s: 120
 
 verify:
-  cmd: ["{python}", "-m", "benchmarks.mesa_abm.verifier", "--seed", "{seed}", "--steps", "350", "--population", "200"]
+  cmd: ["{python}", "-m", "benchmarks.mesa_abm.verifier", "--seed", "{seed}", "--steps", "350", "--population", "200", "--repo-root", "{repo_root}"]
   strict_determinism: true
   checks:
     - "step_trader_count_and_trade_volume"
